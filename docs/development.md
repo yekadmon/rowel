@@ -69,6 +69,27 @@ the variable and always uses the OS app-data directory — or, for a portable
 copy on Windows, the `data` folder beside its executable
 (`rowel_core::layout::portable_root`).
 
+## Optional Linux TPM support
+
+The `linux-tpm` Cargo feature adds [device PIN unlock](threat-model.md#linux-device-pin).
+Install the TSS 2 development libraries (`libtss2-dev` on Ubuntu) and use
+`bun run tauri build --features linux-tpm`. Packages built this way need
+the TSS ESYS, MU, TCTI loader and device transport libraries at runtime.
+Default builds and other platforms need no TPM dependencies. Rowel never
+requests elevated access. With no access to `/dev/tpmrm0`, use the master
+password. Do not change system permissions or TPM policy to run tests.
+
+For the integration test install `swtpm` and the TSS swtpm transport. Run
+on an isolated Linux runner with loopback ports 2321 and 2322 free. The
+ignored test starts its own disposable simulator, provisions only that
+simulator, and checks that a wrong PIN increments its failure count.
+
+```bash
+cd src-tauri
+cargo test --locked --features linux-tpm -p rowel --lib commands::pin
+cargo test --locked --features linux-tpm -p rowel --lib swtpm -- --ignored
+```
+
 ## Running the Android app
 
 The Android project is committed under `src-tauri/gen/android`, as the Xcode

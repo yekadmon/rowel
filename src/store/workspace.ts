@@ -13,7 +13,7 @@ import {
   clearSession,
   enterMain,
   refreshApp,
-  forgetBiometricGate,
+  forgetUnlockGates,
   setSwitching,
   useApp,
   setupAccountRestoring,
@@ -48,7 +48,7 @@ export const selectActiveWorkspace = (state: AppState): string =>
 // offering the way back.
 //
 // Nothing on the lock screen changes until the probe after the switch answers:
-// the chip's name and the biometric gate are both read off it, so they change
+// the chip's name and the unlock gates are both read off it, so they change
 // in the one render that lands it. Meanwhile the switch is flagged, and the
 // lock screen takes no attempt — the gate it still draws is the previous
 // workspace's, and an unlock now would reach the next one. However it ends
@@ -68,7 +68,7 @@ export const switchWorkspace = async (id: string) => {
       await enterMain(result)
     }
   } finally {
-    if (!(await refreshApp())) forgetBiometricGate()
+    if (!(await refreshApp())) forgetUnlockGates()
     setSwitching(false)
   }
 }

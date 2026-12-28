@@ -1149,7 +1149,9 @@ describe('the biometric step', () => {
   }
 
   it('is only offered where the device has a gate to offer', async () => {
-    biometricStatus(false)
+    const pin = { available: false, canEnroll: false, enrolled: false }
+    seedApp({ initialized: false, pin })
+    mockCommand('app_status', () => ({ ...appStatusDefault(), pin: { ...pin, canEnroll: true } }))
     render(<Start />)
     await choosePassword()
     await userEvent.click(await screen.findByTestId('setup-skip-drive-button'))
@@ -1157,6 +1159,7 @@ describe('the biometric step', () => {
 
     await waitFor(() => expect(useApp.getState().flow).toBe('main'))
     expect(screen.queryByTestId('setup-enable-biometric-button')).not.toBeInTheDocument()
+    expect(useApp.getState().status?.pin?.canEnroll).toBe(true)
   })
 
   it('enrolls and then opens the app', async () => {

@@ -710,6 +710,11 @@ pub(crate) struct Rekeyed {
 pub(super) async fn primary_rekeyed(app: &AppHandle, material: Zeroizing<Vec<u8>>) {
     appkey::replace_app_key(app, &material);
     crate::auth::record_password_proof(app);
+    // The PIN is never retained, so a primary rotation needs fresh enrollment.
+    // An interrupted or failed unlink is covered by the KDF binding on read.
+    if storage::forget_pin(app).is_err() {
+        log::warn!("could not remove the retired PIN enrollment");
+    }
     restore_enrollment(app, material).await;
 }
 
@@ -1111,7 +1116,9 @@ mod tests {
         "setup_restore_from_account_with_code",
         "setup_restore_from_file_with_code",
     ];
-    const TAKES_A_PASSWORD: [&str; 20] = [
+    const TAKES_A_PASSWORD: [&str; 22] = [
+        "set_pin",
+        "disable_pin",
         "recovery_kit_begin",
         "recovery_kit_replace",
         "recovery_kit_remove",
@@ -1155,6 +1162,7 @@ mod tests {
             ("local_agents", include_str!("local_agents.rs")),
             ("org", include_str!("org.rs")),
             ("password_sync", include_str!("password_sync.rs")),
+            ("pin", include_str!("pin.rs")),
             ("plaintext", include_str!("plaintext.rs")),
             ("recovery", include_str!("recovery.rs")),
             ("setup", include_str!("setup.rs")),
@@ -1288,6 +1296,7 @@ mod tests {
         for step in [
             "appkey::replace_app_key(",
             "record_password_proof(",
+            "storage::forget_pin(",
             "restore_enrollment(",
         ] {
             assert!(

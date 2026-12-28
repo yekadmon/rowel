@@ -10,15 +10,14 @@ import { CalendarGlyph } from '@/components/Main/icons'
 const intervals = (t: TFunction) =>
   REENTRY_DAYS.map(days => ({ value: String(days), label: t('{{days}} days', { days }) }))
 
-// How often biometric unlock gives way to the master password. Rust enforces
-// it; this only picks the interval, and only while biometric unlock is on,
-// since without it every unlock is the password anyway.
+// Rust enforces the same interval for both quick unlock methods.
 export default function ReentryRow() {
   const { t } = useTranslation()
-  const enrolled = useApp(state => !!state.status?.biometric.available)
+  const biometric = useApp(state => state.status?.biometric.available)
+  const pin = useApp(state => state.status?.pin?.enrolled)
   const days = usePrefs(state => state.passwordReentryDays)
 
-  if (!enrolled) return null
+  if (!biometric && !pin) return null
 
   const label = t('Ask for master password')
 
@@ -26,9 +25,11 @@ export default function ReentryRow() {
     <SettingsRow
       label={label}
       icon={<CalendarGlyph />}
-      description={t(
-        "How often biometric unlock asks you to type it instead, so you don't forget it"
-      )}
+      description={
+        pin
+          ? t('How often Rowel asks for your master password instead of your PIN')
+          : t("How often biometric unlock asks you to type it instead, so you don't forget it")
+      }
       control={
         <Segmented
           name={label}

@@ -9,6 +9,10 @@ import { MIN_LENGTH } from '@/services/strength'
  */
 export type BackendErrorKind =
   | 'invalidPassword'
+  | 'pinInvalid'
+  | 'pinBlocked'
+  | 'pinUnavailable'
+  | 'pinStale'
   | 'keyFileMissing'
   | 'vaultTooNew'
   | 'tooManyAttempts'
@@ -105,6 +109,14 @@ export const describeError = (error: unknown): string => {
   switch (error.kind) {
     case 'invalidPassword':
       return t('Incorrect Master Password')
+    case 'pinInvalid':
+      return t('Incorrect PIN')
+    case 'pinBlocked':
+      return t('PIN attempts paused to avoid a TPM lockout. Use your master password.')
+    case 'pinUnavailable':
+      return t('The TPM is unavailable. Use your master password.')
+    case 'pinStale':
+      return t('Use your master password and set up your PIN again.')
     case 'keyFileMissing':
       return t(
         "This lockbox's key file, vault.kdf.json, is missing, so no password can open it. Put the file back next to vault.db, or restore the lockbox on another device from a backup file or your cloud account."

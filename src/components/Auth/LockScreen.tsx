@@ -7,7 +7,7 @@ import type { BiometryType } from '@/api/types'
 import { useVisualViewport, viewportStyle } from '@/hooks/useVisualViewport'
 import BiometricTile from './BiometricTile'
 import Brand from './Brand'
-import ForgotLink from './ForgotLink'
+import UnlockLinks from './UnlockLinks'
 import Recovery from './Recovery'
 import RetryUnlock from './RetryUnlock'
 import { useUnlock } from './useUnlock'
@@ -48,7 +48,8 @@ interface Props {
  */
 export default function LockScreen({ biometric, biometry = 'touch' }: Props) {
   const { t } = useTranslation()
-  const { mascot, eyebrow, field, submit, retry, biometric: unlock, reentry, change } = useUnlock()
+  const { mascot, eyebrow, field, submit, retry, biometric: unlock, reentry, change, pin, togglePin } =
+    useUnlock()
   const viewport = useVisualViewport()
   // Derived, not seeded: `biometric` only becomes true once the launch probe
   // answers, which is after this mounts — a card seeded from the first render
@@ -101,9 +102,10 @@ export default function LockScreen({ biometric, biometry = 'touch' }: Props) {
               <Masterpass
                 key={field.vault}
                 submit
+                pin={pin}
                 biometric={offered}
                 biometry={biometry}
-                testid="unlock-password-input"
+                testid={pin ? 'unlock-pin-input' : 'unlock-password-input'}
                 placeholder={field.placeholder}
                 error={field.error}
                 invalid={field.invalid}
@@ -122,7 +124,7 @@ export default function LockScreen({ biometric, biometry = 'touch' }: Props) {
               />
               <RetryUnlock onRetry={retry} disabled={field.disabled} />
               {!field.pending && !field.success && (
-                <ForgotLink onClick={() => setRecovering(true)} />
+                <UnlockLinks pin={pin} togglePin={togglePin} recover={() => setRecovering(true)} />
               )}
             </div>
           ) : (

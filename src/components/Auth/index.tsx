@@ -4,7 +4,7 @@ import AuthShell from '@/components/elements/AuthShell'
 import Eyebrow from '@/components/elements/Eyebrow'
 import type { BiometryType } from '@/api/types'
 import Brand from './Brand'
-import ForgotLink from './ForgotLink'
+import UnlockLinks from './UnlockLinks'
 import Recovery from './Recovery'
 import RetryUnlock from './RetryUnlock'
 import { useUnlock } from './useUnlock'
@@ -23,7 +23,8 @@ interface Props {
 // keyboard here, so typing is the lead affordance. The phone leads the other
 // way round (see LockScreen); both run the same `useUnlock`.
 export function Auth({ biometric, biometry = 'touch' }: Props) {
-  const { mascot, eyebrow, field, submit, retry, biometric: unlock, reentry, change } = useUnlock()
+  const { mascot, eyebrow, field, submit, retry, biometric: unlock, reentry, change, pin, togglePin } =
+    useUnlock()
   const [recovering, setRecovering] = useState(false)
 
   if (recovering)
@@ -47,9 +48,10 @@ export function Auth({ biometric, biometry = 'touch' }: Props) {
         <Masterpass
           key={field.vault}
           submit
+          pin={pin}
           biometric={biometric && !reentry}
           biometry={biometry}
-          testid="unlock-password-input"
+          testid={pin ? 'unlock-pin-input' : 'unlock-password-input'}
           refocus
           placeholder={field.placeholder}
           error={field.error}
@@ -62,7 +64,9 @@ export function Auth({ biometric, biometry = 'touch' }: Props) {
           onBiometric={unlock}
         />
         <RetryUnlock onRetry={retry} disabled={field.disabled} />
-        {!field.pending && !field.success && <ForgotLink onClick={() => setRecovering(true)} />}
+        {!field.pending && !field.success && (
+          <UnlockLinks pin={pin} togglePin={togglePin} recover={() => setRecovering(true)} />
+        )}
       </div>
     </AuthShell>
   )

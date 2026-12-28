@@ -317,8 +317,8 @@ pub async fn setup_restore_from_account(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<UnlockResult> {
-    guard_no_vault(&app)?;
     let _step = begin_step(&state)?;
+    prepare_fresh_vault(&app)?;
     let ticket = state.session.lock().ticket();
     let mut tokens = peek_pending(&state)?;
 
@@ -369,8 +369,8 @@ pub async fn setup_restore_from_file(
     state: State<'_, AppState>,
     grants: State<'_, PathGrants>,
 ) -> Result<UnlockResult> {
-    guard_no_vault(&app)?;
     let _step = begin_step(&state)?;
+    prepare_fresh_vault(&app)?;
     let ticket = state.session.lock().ticket();
     let chosen = PathBuf::from(&path);
     if !grants.holds(&chosen, Purpose::Backup) {
@@ -411,8 +411,8 @@ pub async fn setup_restore_from_account_with_code(
 ) -> Result<UnlockResult> {
     super::auth::require_new_password(&new_password)?;
     let code = crate::crypto::recovery::RecoveryCode::parse(&code)?;
-    guard_no_vault(&app)?;
     let step = begin_step(&state)?;
+    prepare_fresh_vault(&app)?;
     let ticket = state.session.lock().ticket();
     let mut tokens = peek_pending(&state)?;
     let (bytes, vault_id) = download(&app, &mut tokens, &file_id, |_| Ok(())).await?;
@@ -459,8 +459,8 @@ pub async fn setup_restore_from_file_with_code(
 ) -> Result<UnlockResult> {
     super::auth::require_new_password(&new_password)?;
     let code = crate::crypto::recovery::RecoveryCode::parse(&code)?;
-    guard_no_vault(&app)?;
     let step = begin_step(&state)?;
+    prepare_fresh_vault(&app)?;
     let ticket = state.session.lock().ticket();
     let chosen = PathBuf::from(&path);
     if !grants.holds(&chosen, Purpose::Backup) {
@@ -504,8 +504,8 @@ pub async fn setup_restore_from_legacy(
     state: State<'_, AppState>,
     grants: State<'_, PathGrants>,
 ) -> Result<UnlockResult> {
-    guard_no_vault(&app)?;
     let _step = begin_step(&state)?;
+    prepare_fresh_vault(&app)?;
     let ticket = state.session.lock().ticket();
     let chosen = PathBuf::from(&path);
     if !grants.holds(&chosen, Purpose::Backup) {
@@ -626,8 +626,8 @@ pub async fn setup_create(
     super::auth::require_new_password(&password)?;
     // `create_vault` writes a fresh KDF sidecar before it opens the database,
     // so running it over an existing vault would leave that vault unopenable.
-    guard_no_vault(&app)?;
     let _step = begin_step(&state)?;
+    prepare_fresh_vault(&app)?;
     let ticket = state.session.lock().ticket();
     // Creating without Drive is valid; a stale result from a cancelled or
     // replaced attempt is not.
@@ -848,6 +848,16 @@ pub(crate) fn complete_attempt(state: &AppState, attempt: u64) -> bool {
             Ordering::SeqCst,
         )
         .is_ok()
+}
+
+// A fresh install must not inherit a PIN even if it restores the same pack
+// after the old database alone was removed. Called under the setup step.
+fn prepare_fresh_vault(app: &AppHandle) -> Result<()> {
+    guard_no_vault(app)?;
+    if crate::workspace::is_primary(app) {
+        storage::forget_pin(app)?;
+    }
+    Ok(())
 }
 
 /// Onboarding only. A device that already holds a vault has other routes to

@@ -39,6 +39,10 @@ debug = "line-tables-only"
 name = "rowel_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Opt in at build time: ordinary Linux builds do not need the TSS libraries.
+linux-tpm = ["dep:tss-esapi"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -295,6 +299,7 @@ objc2-app-kit = { version = "0.3", features = [
 
 # logind's lock and sleep signals (`oslock::logind`); already in the graph.
 [target.'cfg(target_os = "linux")'.dependencies]
+tss-esapi = { version = "7.7", optional = true }
 zbus = "5"
 
 [target.'cfg(target_os = "ios")'.dependencies]

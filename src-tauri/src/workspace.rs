@@ -830,6 +830,7 @@ mod tests {
         let root = tmp_root();
         seed_vault(&root, "primary");
         fs::write(root.join(storage::BIOMETRIC_FILE), "protected").unwrap();
+        fs::write(root.join(storage::PIN_FILE), "sealed").unwrap();
         let from = dir_of(&root, "a1b2");
         seed_vault(&from, "work");
         let deletion = two_workspaces(&root).without(PRIMARY_ID).unwrap();
@@ -869,6 +870,7 @@ mod tests {
         // whose keychain item goes with the key that is gone.
         assert!(!from.exists());
         assert!(!root.join(storage::BIOMETRIC_FILE).exists());
+        assert!(!root.join(storage::PIN_FILE).exists());
         assert!(!staging(&root).exists());
         assert!(!DeleteJournal::path(&root).exists());
 
@@ -965,6 +967,7 @@ mod tests {
         let root = tmp_root();
         seed_vault(&root, "primary");
         fs::write(root.join(storage::BIOMETRIC_FILE), "protected").unwrap();
+        fs::write(root.join(storage::PIN_FILE), "sealed").unwrap();
         let from = dir_of(&root, "a1b2");
         seed_vault(&from, "work");
         let deletion = two_workspaces(&root).without(PRIMARY_ID).unwrap();
@@ -981,6 +984,7 @@ mod tests {
             "primary-token"
         );
         assert_eq!(read(root.join(storage::BIOMETRIC_FILE)), "protected");
+        assert_eq!(read(root.join(storage::PIN_FILE)), "sealed");
         assert_eq!(read(from.join(storage::DB_FILE)), "work-db");
         assert_eq!(
             read(from.join(storage::LOCKOUT_SIDECAR_FILE)),

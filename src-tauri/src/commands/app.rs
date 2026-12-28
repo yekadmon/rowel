@@ -44,6 +44,9 @@ pub struct AppStatus {
     org_connect: bool,
     scan_supported: bool,
     biometric: Biometric,
+    #[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pin: Option<super::pin::Status>,
     /// Every vault on this install — exactly one until the user makes a second,
     /// which is what lets the frontend leave the whole feature out of the UI
     /// until there is something to switch between.
@@ -136,6 +139,8 @@ pub fn snapshot(app: &AppHandle) -> Result<AppStatus> {
         providers: crate::sync::Provider::available(),
         org_connect: cfg!(desktop),
         scan_supported: scan::is_supported(),
+        #[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+        pin: super::pin::status(app, &root, openable),
         biometric: Biometric {
             available,
             can_enroll: hardware && app_key_known,

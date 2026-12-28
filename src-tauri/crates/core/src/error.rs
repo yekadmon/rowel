@@ -210,7 +210,16 @@ pub enum Error {
     #[error("that is not the group of the code shown")]
     RecoveryGroupMismatch,
 
-    /// Biometric unlock refused because the master password is due again: it
+    #[error("incorrect PIN")]
+    PinInvalid,
+    #[error("PIN attempts paused to avoid a TPM lockout")]
+    PinBlocked,
+    #[error("TPM unavailable for PIN unlock")]
+    PinUnavailable,
+    #[error("set up PIN unlock again with your master password")]
+    PinStale,
+
+    /// A local unlock refused because the master password is due again: it
     /// was last typed on this device `days` or more ago (the app's
     /// `auth::reentry_due`). The lock screen asks for it instead, and `days`
     /// rides along so it can say how often that is.
@@ -316,6 +325,10 @@ impl Error {
             Error::RecoveryCodeWrong => "recoveryCodeWrong",
             Error::NoRecoveryKit => "noRecoveryKit",
             Error::RecoveryGroupMismatch => "recoveryGroupMismatch",
+            Error::PinInvalid => "pinInvalid",
+            Error::PinBlocked => "pinBlocked",
+            Error::PinUnavailable => "pinUnavailable",
+            Error::PinStale => "pinStale",
             Error::PasswordReentryDue { .. } => "passwordReentryDue",
             Error::PasswordTooShort { .. } => "passwordTooShort",
             Error::FileTooLarge => "fileTooLarge",

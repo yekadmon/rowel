@@ -98,6 +98,7 @@ Down the road there may be a paid option for professional teams that need extra 
 - Agents: Claude Code, Codex, Cursor and agentic browsers use your logins and API keys through grants you approve, with a readable audit log in Settings › Health ([details](docs/agents.md)). Rowel never hands the agent the value, but an agent with a grant can test guesses at it, which finds a six-digit PIN or a dictionary password and not a generated key. A command you approve to run with a key does receive it, so approve only command lines you would run yourself
 - An SSH agent for `ssh` and git commit signing, off by default: the keys stay in the vault, and every signature is a grant you approve or a rule you wrote ([details](docs/ssh-agent.md))
 - Touch ID, Face ID or Windows Hello unlock
+- Optional [device PIN unlock](docs/threat-model.md#linux-device-pin) in Linux builds with TPM 2.0 support
 - Locks itself when you're inactive and clears copied secrets from the clipboard
 - Export to CSV, FIDO CXF, or Bitwarden-compatible JSON, plus encrypted backups, which on desktop can be made automatically once a day into a folder you choose
 - Move to a new device by signing in to your cloud account, or on desktop by restoring a backup file

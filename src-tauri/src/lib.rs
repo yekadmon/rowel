@@ -337,6 +337,12 @@ pub fn run() {
             commands::auth::unlock_biometric,
             commands::auth::enable_biometric,
             commands::auth::disable_biometric,
+            #[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+            commands::pin::unlock_pin,
+            #[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+            commands::pin::set_pin,
+            #[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+            commands::pin::disable_pin,
             commands::auth::confirm_master_password,
             commands::auth::change_master_password,
             commands::recovery::recovery_kit_begin,

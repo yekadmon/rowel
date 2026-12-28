@@ -19,8 +19,9 @@ Source paths without a prefix are relative to `src-tauri/src/` (the app) or
   random salt) turns the master password into the master key. The key is
   held in the Rust process while the vault is unlocked and zeroized on lock.
   The app sends neither the key nor the password anywhere and stores neither
-  in the clear. Three opt-in features store the key: biometric unlock keeps it
-  in the OS keychain behind the OS biometric gate, the headless broker
+  in the clear. Four opt-in features store the key. Biometric unlock keeps it
+  in the OS keychain behind the OS biometric gate, a [Linux PIN](#linux-device-pin)
+  seals it to a TPM, the headless broker
   (`rowel serve`) can read it from a key file its operator creates, and a
   recovery kit keeps it sealed under a random 128-bit code the user writes
   down ([The recovery slot](#the-recovery-slot)).
@@ -66,9 +67,10 @@ Source paths without a prefix are relative to `src-tauri/src/` (the app) or
   out of screen captures. Windows honours that for its capture APIs; recent
   macOS often does not ([Screen capture](#screen-capture)).
 - **A coerced or observed unlock.** With biometric unlock on, whoever passes
-  the OS biometric gate on that device opens the vault.
-- **A known or weak master password.** Without a recovery kit the password
-  is the only root of trust. There is no second factor on the encryption.
+  the OS biometric gate on that device opens the vault. Someone who knows
+  the device PIN and has the enrolled files and TPM can open it too.
+- **A known or weak master password.** The master password always
+  opens a personal vault on its own. There is no second factor on the encryption.
   Against a stolen database, the only bound on guessing is Argon2id's cost
   per guess.
 - **A found recovery code.** With a kit, its code is a second root of trust:
@@ -225,6 +227,7 @@ the options page and set to "never".
   - [In memory](#in-memory)
   - [Lock](#lock)
   - [Biometric unlock](#biometric-unlock)
+  - [Linux device PIN](#linux-device-pin)
   - [One master password for every lockbox](#one-master-password-for-every-lockbox)
   - [A master-password change on a synced lockbox](#a-master-password-change-on-a-synced-lockbox)
   - [The recovery slot](#the-recovery-slot)
@@ -1165,6 +1168,52 @@ the lock screen run this same unlock with the window left behind the browser,
 refused the same way when the password is due. Who can ask for it, and how
 often, is in [Unlocking from the browser](#unlocking-from-the-browser).
 
+### Linux device PIN
+
+An installed Linux build with the `linux-tpm` feature can offer **Settings ›
+Security › Unlock with PIN**. Set, change and disable each require an open
+session and a freshly verified master password under the primary's backoff.
+Choose 6–12 digits, ideally random and unique to Rowel. Confirm them twice.
+The password remains the default after manual lock, screen lock or restart.
+PIN use is explicit and never answers a browser request, export or step-up.
+The same password re-entry interval applies as for biometrics. A missing or
+unreadable proof requires the password. Unlocking by PIN never refreshes it.
+
+- **Device binding.** `commands/pin/tpm.rs` uses the TSS Enhanced System API
+  with the kernel resource manager at `/dev/tpmrm0`. A transient RSA storage
+  primary under the owner hierarchy parents a fixed-TPM, fixed-parent
+  sealed object. Its authorization is the PIN. A salted HMAC session
+  encrypts the sensitive Create input and Unseal output. Rowel writes no
+  persistent TPM handle and changes no hierarchy authorization or policy.
+  It requires an empty owner authorization and a provisioned lockout
+  hierarchy. Administrators must protect the latter and the TPM itself.
+  There is no PCR binding or assurance about the booted OS.
+- **Attempts are shared.** The object has `noDA` clear. The TPM counts
+  incorrect authorizations across apps and restarts. Rowel declines a
+  maximum outside 2–64 failures or a recovery interval below 600 seconds.
+  It stops before the last attempt. Another process can race that check or
+  cause lockout itself. An unavailable or blocked TPM leaves password
+  unlock and PIN removal available. A weak or observed PIN is a risk to
+  someone who loses the whole device. Protection depends on the hardware
+  and the administrator keeping the dictionary-attack policy in force.
+- **Storage.** The owner-only `vault.pin.tpm2` holds a version, a SHA-256
+  digest of the primary KDF descriptor, the object’s unique digest and its
+  TPM-protected private blob. The sealed payload is the descriptor digest
+  and the 32-byte app key. There is no software PIN verifier. A disk copy
+  alone gives no PIN test. The file is outside sync and Rowel backups.
+  The webview clears submitted PINs, and Rust scrubs its owned secret
+  buffers on drop. Copies in the webview, IPC and native libraries may
+  outlive the call. An already compromised user session is out of scope.
+- **Lifecycle.** A lock invalidates in-flight session tickets. Replacement
+  is atomic and tied to the session that proved the password. A new primary,
+  recovery or primary re-key retires enrollment. A stale descriptor fails
+  before unsealing. The sealed binding and the primary database are checked
+  before a secondary key is unwrapped. Changing or disabling a PIN replaces
+  or removes the local file. It cannot revoke a prior copy on the same TPM.
+  If one may have been copied, change the master password to rotate the
+  current key. Old snapshots remain readable with their old credentials.
+  Clients without the feature ignore the file and use the normal password.
+
 ### One master password for every lockbox
 
 The primary lockbox's key is the *app key* (`appkey.rs`). Every other lockbox
@@ -1172,8 +1221,7 @@ keeps a copy of its own key sealed under it: AES-256-GCM under an HKDF subkey
 of the app key, with the lockbox id as associated data, in a `0600` sidecar
 beside its database (`vault.key.sealed`).
 
-Opening the primary, by password or by the biometric item (which stores the
-app key and nothing else), unwraps every sidecar into an in-memory ring. A
+Opening the primary by password, biometrics or a device PIN unwraps every sidecar into an in-memory ring. A
 lockbox switch then opens the next database with no prompt and no Argon2id
 run. The ring ends with every lock. The sidecars are useless without the app
 key and stay on the device: the pack a lockbox syncs is under its own

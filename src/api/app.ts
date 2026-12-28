@@ -76,7 +76,7 @@ export interface Settings {
    * one keyboard can clash on another.
    */
   shortcuts: ShortcutOverrides
-  /** Days after the master password was last typed that biometric unlock asks for it; enforced by Rust. */
+  /** Days before biometric or PIN unlock asks for the master password again. */
   passwordReentryDays: number
   /**
    * Desktop: the folders Health checks for `.env` files, as absolute paths.
@@ -140,6 +140,14 @@ export interface AppStatus {
    * as the pickers draw from `providers`, rather than guessing at the platform.
    */
   orgConnect: boolean
+  /** Linux, installed copies only. Disabling never needs a working TPM. */
+  pin?: {
+    enrolled: boolean
+    canEnroll: boolean
+    /** The active lockbox can be opened with the enrolled key. */
+    available: boolean
+    passwordDue?: number
+  }
   biometric: {
     /** Enrolled *and* usable right now. */
     available: boolean

@@ -7,6 +7,7 @@ import {
   connectAccount,
   enterMain,
   forgetAccount,
+  refreshApp,
   setEntries,
   useApp,
   useVault
@@ -180,7 +181,9 @@ export function Start() {
     // about the device that do not change during setup.
     const biometric = useApp.getState().status?.biometric
     if (!biometric?.canEnroll) {
-      await enter(unlocked)
+      // Unlike biometrics, PIN enrollment also asks about the primary's key
+      // format, which the boot probe couldn't know before setup.
+      if ((await enter(unlocked)) && useApp.getState().status?.pin) void refreshApp()
       return
     }
     setResult(unlocked)

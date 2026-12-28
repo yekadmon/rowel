@@ -327,7 +327,7 @@ export const showLockScreen = () => {
 }
 
 /**
- * Forget whether biometrics open the vault, for when the probe that would say
+ * Forget whether biometrics or a PIN open the vault, for when the probe that would say
  * could not be had after a workspace switch. One enrollment serves the device,
  * but whether it opens a given workspace is that workspace's own answer (its
  * key has to be sealed under the enrolled one), so the gate last known belongs
@@ -338,10 +338,16 @@ export const showLockScreen = () => {
  * ID segment off the passphrase card for the round trip and put it back when
  * the probe landed — the card visibly blinked on each switch.
  */
-export const forgetBiometricGate = () =>
+export const forgetUnlockGates = () =>
   useApp.setState(state =>
     state.status
-      ? { status: { ...state.status, biometric: { ...state.status.biometric, available: false } } }
+      ? {
+          status: {
+            ...state.status,
+            pin: undefined,
+            biometric: { ...state.status.biometric, available: false }
+          }
+        }
       : {}
   )
 

@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'r
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { UnlockResult } from '@/api/types'
-import { unlock, unlockBiometric } from '@/api/auth'
+import { unlock, unlockBiometric, unlockPin } from '@/api/auth'
+import { validPin } from '@/lib/pin'
 import { browserUnlockFinished, type BrowserUnlockOutcome } from '@/api/browser'
 import { on, EVENTS } from '@/api/events'
 import { workspaceAdoptVaultPassword } from '@/api/workspace'
@@ -113,6 +114,9 @@ export interface Unlock {
    */
   retry?: () => void
   biometric: () => void
+  /** A PIN is only ever tried after the user chooses it and submits the card. */
+  pin: boolean
+  togglePin?: () => void
   /**
    * Biometric unlock gives way to the master password until it is typed
    * again — the launch probe said so, or a refused unlock did when the probe
@@ -131,16 +135,22 @@ export interface Unlock {
 export function useUnlock(): Unlock {
   const { t } = useTranslation()
   const [error, setError] = useState<string | null>(null)
-  const [keyFileMissing, setKeyFileMissing] = useState(false)
+  const [inlineError, setInlineError] = useState(false)
+  const [chosePin, setChosePin] = useState(false)
   const [retryAfter, setRetryAfter] = useState(0)
   const [count, setCount] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
   const [moving, setMoving] = useState<Moving | null>(null)
-  // How often the master password is asked for, once biometrics have given
+  // How often the master password is asked for, once quick unlock has given
   // way to it: as the launch probe reported it, or as a refused unlock did
   // when the probe was older than the interval. Said in the status line.
   const [refusedDays, setRefusedDays] = useState<number | null>(null)
-  const dueDays = useApp(state => state.status?.biometric.passwordDue) ?? refusedDays
+  const gate = useApp(state => state.status?.pin)
+  const dueDays =
+    useApp(state => state.status?.biometric.passwordDue) ?? gate?.passwordDue ?? refusedDays
+  const canUsePin = !!gate?.available && !moving && dueDays === null
+  const pin = canUsePin && chosePin
+  const lockedAt = useApp(state => state.lockedAt)
   const org = useApp(orgInFront)
   const holdTimer = useRef(0)
   // The unlock the hold is sitting on. The backend has already opened the vault
@@ -159,7 +169,15 @@ export function useUnlock(): Unlock {
     setShown(vault)
     setCount(0)
     setMoving(null)
+    setChosePin(false)
     if (retryAfter <= 0) setError(null)
+  }
+
+  const togglePin = () => {
+    setError(null)
+    setInlineError(false)
+    setCount(0)
+    setChosePin(!pin)
   }
 
   // Countdown ticks once a second while locked out; re-enables the input at 0.
@@ -212,6 +230,11 @@ export function useUnlock(): Unlock {
     // Mid-switch the backend is already pointed at a vault the screen does not
     // show yet; the attempt would go there.
     if (retryAfter > 0 || phase !== 'idle' || switching) return
+    if (pin && !validPin(value)) {
+      setInlineError(false)
+      setError(t('Use 6–12 digits for your PIN.'))
+      return
+    }
     // Key derivation is deliberately slow; acknowledge the Enter immediately
     // (and drop any stale error — this attempt owns the eyebrow now).
     setError(null)
@@ -219,8 +242,9 @@ export function useUnlock(): Unlock {
     // Asking for the vault password: move the lockbox onto it, then open it
     // with it — the one password every lockbox opens with from here on. Once
     // moved, only the unlock is left to do.
-    const attempt =
-      moving && !moving.moved
+    const attempt = pin
+      ? unlockPin(value)
+      : moving && !moving.moved
         ? workspaceAdoptVaultPassword(moving.workspaceId, moving.lockboxPassword, value).then(
             () => {
               setMoving({ workspaceId: moving.workspaceId, moved: true, vaultPassword: value })
@@ -235,9 +259,19 @@ export function useUnlock(): Unlock {
       })
       .catch((err: unknown) => {
         setPhase('idle')
-        setKeyFileMissing(errorKind(err) === 'keyFileMissing')
+        const kind = errorKind(err)
+        setInlineError(kind === 'keyFileMissing' || (pin && kind !== 'pinInvalid'))
         // Locked while the key was derived: not a password failure.
-        if (errorKind(err) === 'locked') return
+        if (kind === 'locked') return
+        // Never let a PIN reach the password retry or lockbox adoption paths.
+        if (pin) {
+          const days = reentryDueDays(err)
+          if (days !== null) setRefusedDays(days)
+          else setError(describeError(err) || t('Something went wrong'))
+          if (kind !== 'pinInvalid') setChosePin(false)
+          setCount(0)
+          return
+        }
         const workspaceId = vaultPasswordRequiredFor(err)
         if (workspaceId) {
           // The card is keyed on the question, so it comes back empty.
@@ -271,7 +305,7 @@ export function useUnlock(): Unlock {
         // report in red: the screen goes back to waiting, passphrase at hand.
         // Nor is the master password falling due, which is the app asking.
         const kind = errorKind(err)
-        setKeyFileMissing(kind === 'keyFileMissing')
+        setInlineError(kind === 'keyFileMissing')
         const days = reentryDueDays(err)
         if (days !== null) setRefusedDays(days)
         else if (kind !== 'cancelled' && kind !== 'locked') setError(biometricError(t, err))
@@ -294,7 +328,7 @@ export function useUnlock(): Unlock {
   }, [])
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setCount(event.currentTarget.value.length)
+    if (!pin) setCount(event.currentTarget.value.length)
     if (retryAfter <= 0) setError(null)
   }
 
@@ -312,7 +346,7 @@ export function useUnlock(): Unlock {
           ? 'typing'
           : 'idle'
 
-  const statusError = keyFileMissing ? null : error
+  const statusError = inlineError ? null : error
 
   return {
     mascot: { state, gaze },
@@ -338,17 +372,19 @@ export function useUnlock(): Unlock {
         retryAfter > 0 ? 'unlock-lockout' : statusError ? 'unlock-error' : 'unlock-status'
     },
     field: {
-      error: keyFileMissing ? error : null,
+      error: inlineError ? error : null,
       invalid: !!error,
       success: phase === 'success',
       pending: phase === 'verifying',
       disabled: retryAfter > 0,
-      vault: moving ? `${vault}:vault-password` : vault,
-      placeholder: moving ? t('Vault password') : undefined
+      vault: pin ? `${vault}:pin:${lockedAt}` : moving ? `${vault}:vault-password` : vault,
+      placeholder: pin ? t('PIN') : moving ? t('Vault password') : undefined
     },
     submit: handleEnter,
     retry: moving?.moved && phase === 'idle' ? () => handleEnter(moving.vaultPassword) : undefined,
     biometric: () => void attemptBiometric(),
+    pin,
+    togglePin: canUsePin && !switching && retryAfter <= 0 ? togglePin : undefined,
     reentry: dueDays !== null,
     change: handleChange
   }

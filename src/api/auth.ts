@@ -25,6 +25,14 @@ export const enableBiometric = (): Promise<BiometricMode> => call('enable_biomet
 
 export const disableBiometric = (): Promise<void> => call('disable_biometric')
 
+export const unlockPin = (pin: string): Promise<UnlockResult> => call('unlock_pin', { pin })
+
+/** A fresh master-password proof and the change are one command. */
+export const setPin = (password: string, pin: string): Promise<void> =>
+  call('set_pin', { password, pin })
+
+export const disablePin = (password: string): Promise<void> => call('disable_pin', { password })
+
 /**
  * Type the master password once in an unlocked app, for the record: until a
  * device has one, biometric unlock never gives way to the password. Proved

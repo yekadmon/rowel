@@ -41,6 +41,8 @@ pub mod org;
 // A master password changed on another device: adopting it, or replacing the
 // account's copy.
 pub mod password_sync;
+#[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+pub mod pin;
 // Health's "On this computer": secrets kept in plain text in files, found and
 // moved into the vault. Desktop only, like the files it reads.
 #[cfg(desktop)]

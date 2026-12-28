@@ -928,6 +928,10 @@ pub(crate) mod lock_scope {
         let opens = [
             (body_of(auth, "pub async fn unlock("), "unlock_off_thread("),
             (
+                body_of(include_str!("commands/pin.rs"), "pub async fn unlock_pin("),
+                "retrieve(",
+            ),
+            (
                 body_of(auth, "pub async fn unlock_biometric("),
                 ".retrieve(",
             ),

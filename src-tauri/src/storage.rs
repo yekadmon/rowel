@@ -152,7 +152,15 @@ const VAULT_SIDECAR_FILES: [&str; 16] = [
 //
 // Both still belong to the workspace that holds them, so a delete moves them
 // out of the way rather than removing them: what it moves it can put back.
-const WORKSPACE_LOCAL_FILES: [&str; 1] = [BIOMETRIC_FILE];
+const WORKSPACE_LOCAL_FILES: [&str; 2] = [BIOMETRIC_FILE, PIN_FILE];
+
+/// The TPM-sealed primary key is local even in builds that cannot read it.
+/// Keep its lifecycle intact when a user switches between builds.
+pub const PIN_FILE: &str = "vault.pin.tpm2";
+
+pub fn forget_pin(app: &AppHandle) -> Result<()> {
+    remove_if_present(&root_dir(app)?.join(PIN_FILE))
+}
 
 // The data dir for the whole install: what every workspace hangs off, and where
 // the workspace registry itself lives.

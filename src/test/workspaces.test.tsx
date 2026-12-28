@@ -186,6 +186,7 @@ describe('WorkspacePicker', () => {
     seedApp({
       workspaces: [PRIMARY, WORK],
       activeWorkspace: 'default',
+      pin: { available: true, canEnroll: true, enrolled: true },
       biometric: { available: true, canEnroll: true, type: 'touch', mode: 'prompt' }
     })
     mockCommand('app_status', () => Promise.reject({ kind: 'other', message: 'down' }))
@@ -196,6 +197,7 @@ describe('WorkspacePicker', () => {
 
     await waitFor(() => expect(useApp.getState().switching).toBe(false))
     expect(useApp.getState().status?.biometric.available).toBe(false)
+    expect(useApp.getState().status?.pin?.available).toBeFalsy()
   })
 
   it('puts the gate back when the switch is refused', async () => {

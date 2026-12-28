@@ -22,6 +22,8 @@ interface Props {
   error?: string | null
   /** Draw the biometric end segment: a key is enrolled and usable right now. */
   biometric?: boolean
+  /** Linux device PIN: numeric keyboard, masked even after typing. */
+  pin?: boolean
   // Which gate the end segment names, from the backend (see lib/biometry). The
   // fingerprint is the default because it is the only kind every non-Apple
   // platform has, and what this card said before the type was asked for.
@@ -82,6 +84,7 @@ interface Props {
 export default function Masterpass({
   error,
   biometric,
+  pin,
   biometry = 'touch',
   submit,
   disabled,
@@ -138,8 +141,18 @@ export default function Masterpass({
     return () => window.removeEventListener('focus', onWindowFocus)
   }, [refocus])
 
+  // The screen can lock while the vault is already locked. Don't keep a
+  // partially typed PIN in the window while another session has focus.
+  useEffect(() => {
+    if (!pin) return
+    const clear = () => setValue('')
+    window.addEventListener('blur', clear)
+    return () => window.removeEventListener('blur', clear)
+  }, [pin])
+
   const doSubmit = (val: string) => {
     if (inert) return
+    if (pin) setValue('')
     if (val !== '') onEnter?.(val)
     else if (biometric) onBiometric?.()
   }
@@ -198,6 +211,8 @@ export default function Masterpass({
           <input
             ref={inputRef}
             type={reveal ? 'text' : 'password'}
+            inputMode={pin ? 'numeric' : undefined}
+            aria-label={pin ? placeholder : undefined}
             className={cx(
               // Padded at the start by the end slot's width, so the text is
               // centred on the card and clear of the reveal button. An engine
@@ -225,7 +240,7 @@ export default function Masterpass({
           {/* Reveal is a secondary modifier of what you're typing, so it only
               appears once there is something to reveal, small and dim. The
               crossed eye alone carries the on state — no persistent wash. */}
-          {value.length > 0 && (
+          {!pin && value.length > 0 && (
             <IconButton
               label={t(reveal ? 'Hide passphrase' : 'Reveal passphrase')}
               size={32}

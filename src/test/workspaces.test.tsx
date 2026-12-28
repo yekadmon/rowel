@@ -186,7 +186,7 @@ describe('WorkspacePicker', () => {
     seedApp({
       workspaces: [PRIMARY, WORK],
       activeWorkspace: 'default',
-      pin: { available: true, canEnroll: true, enrolled: true },
+      pin: { available: true, canEnroll: true, enrolled: true, passwordDue: 14 },
       biometric: { available: true, canEnroll: true, type: 'touch', mode: 'prompt' }
     })
     mockCommand('app_status', () => Promise.reject({ kind: 'other', message: 'down' }))

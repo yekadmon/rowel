@@ -42,6 +42,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "PIN-код открывает это хранилище только на этом устройстве. Для восстановления доступа понадобится мастер-пароль.",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "Каждый неверный PIN-код расходует одну попытку из общего лимита TPM для всех приложений на этом устройстве.",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "Для разблокировки по PIN-коду нужны совместимое хранилище и доступ к модулю TPM 2.0.",
+  "Switch to your main lockbox first.": "Сначала перейдите в основную ячейку.",
   "Incorrect PIN": "Неверный PIN-код",
   "The TPM is unavailable. Use your master password.": "Модуль TPM недоступен. Введите мастер-пароль.",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Ввод PIN-кода временно отключён, чтобы не заблокировать TPM. Введите мастер-пароль.",

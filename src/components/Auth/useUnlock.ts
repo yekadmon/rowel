@@ -268,7 +268,16 @@ export function useUnlock(): Unlock {
         if (pin) {
           const days = reentryDueDays(err)
           if (days !== null) setRefusedDays(days)
-          else setError(describeError(err) || t('Something went wrong'))
+          else {
+            const message = describeError(err) || t('Something went wrong')
+            const needsPassword =
+              kind === 'pinBlocked' || kind === 'pinUnavailable' || kind === 'pinStale'
+            setError(
+              org && needsPassword
+                ? `${t('Switch to your main lockbox first.')} ${message}`
+                : message
+            )
+          }
           if (kind !== 'pinInvalid') setChosePin(false)
           setCount(0)
           return

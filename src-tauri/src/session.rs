@@ -393,6 +393,11 @@ fn end(app: &AppHandle, announce: bool, applies: impl FnOnce(&Session) -> bool) 
     // The epoch read under the sealing guard; a later read could be a newer open's.
     if was_open || announce {
         events::vault_locked(app, sealed.epoch);
+    } else {
+        // With no open session there can still be an unfinished PIN on
+        // screen. The OS lock need not cause a webview blur.
+        #[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+        events::unlock_reset(app, sealed.epoch);
     }
     // Last, with the vault sealed and the lock screen told: the clipboard is
     // reached through its plugin's lock, the one on this path that is not ours

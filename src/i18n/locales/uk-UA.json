@@ -42,6 +42,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "PIN-код відкриває це сховище лише на цьому пристрої. Для відновлення доступу знадобиться головний пароль.",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "Кожен неправильний PIN-код зараховується до ліміту спроб TPM, спільного для всіх програм на цьому пристрої.",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "Для розблокування за PIN-кодом потрібні сумісне сховище й доступ до модуля TPM 2.0.",
+  "Switch to your main lockbox first.": "Спочатку перейдіть до основної комірки.",
   "Incorrect PIN": "Неправильний PIN-код",
   "The TPM is unavailable. Use your master password.": "Модуль TPM недоступний. Введіть головний пароль.",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Введення PIN-коду тимчасово вимкнено, щоб уникнути блокування TPM. Введіть головний пароль.",

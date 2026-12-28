@@ -30,6 +30,7 @@ describe('PIN unlock', () => {
     expect(input()).toHaveValue('')
     expect(input()).toHaveAttribute('type', 'password')
     await userEvent.type(input(), '012345')
+    fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
     expect(calls('unlock_pin')).toHaveLength(0)
     await userEvent.keyboard('{Enter}')
     expect(calls('unlock_pin')).toEqual([{ pin: '012345' }])
@@ -85,9 +86,38 @@ describe('PIN unlock', () => {
     fireEvent.blur(window)
     expect(input()).toHaveValue('')
     await userEvent.type(input(), '002')
+    act(() => emitEvent(EVENTS.unlockReset, { epoch: 1 }))
+    expect(input()).toHaveValue('')
+    await userEvent.type(input(), '003')
     await act(async () => emitEvent(EVENTS.vaultLocked, { epoch: 2 }))
     expect(input()).toHaveValue('')
     expect(calls('unlock_pin')).toHaveLength(0)
+  })
+
+  it('does not send onboarding to the lock screen when the OS locks an empty session', () => {
+    subscribeToEvents()
+    useApp.setState({ flow: 'setup' })
+    emitEvent(EVENTS.unlockReset, { epoch: 2 })
+    expect(useApp.getState().flow).toBe('setup')
+    expect(useApp.getState().lockedAt).toBe(2)
+  })
+
+  it('directs an org lockbox to the main lockbox on a blocked PIN', async () => {
+    seedApp({
+      pin: enrolled,
+      workspaces: [
+        { id: 'default', name: 'Main' },
+        { id: 'org1', name: 'Acme', server: 'https://rowel.acme.test' }
+      ],
+      activeWorkspace: 'org1'
+    })
+    mockCommand('unlock_pin', () => Promise.reject({ kind: 'pinBlocked', message: 'failed' }))
+    render(<Auth biometric={false} />)
+    await choosePin()
+    await userEvent.type(input(), '012345{Enter}')
+    expect(await screen.findByText(/Switch to your main lockbox first/)).toHaveTextContent(
+      'avoid a TPM lockout'
+    )
   })
 
   it.each([
@@ -112,6 +142,7 @@ describe('PIN settings', () => {
   it('requires a matching PIN and a fresh password for setup and changes', async () => {
     seedApp({ pin: off })
     mockCommand('app_status', () => ({ ...appStatusDefault(), pin: enrolled }))
+    mockCommandOnce('app_status', () => Promise.reject({ kind: 'other', message: 'offline' }))
     mockCommand('set_pin', () => undefined)
     render(<Security />)
     for (const label of ['Set PIN', 'Change PIN']) {
@@ -143,7 +174,7 @@ describe('PIN settings', () => {
     expect(await screen.findByText('Incorrect Master Password')).toBeInTheDocument()
     expect(screen.getByLabelText('Master password')).toHaveValue('')
     mockCommand('disable_pin', () => undefined)
-    mockCommand('app_status', () => ({ ...appStatusDefault(), pin: { ...off, canEnroll: false } }))
+    mockCommand('app_status', () => Promise.reject({ kind: 'other', message: 'offline' }))
     await userEvent.type(screen.getByLabelText('Master password'), 'owner{Enter}')
     await waitFor(() => expect(screen.queryByText('Disable PIN')).toBeNull())
     expect(screen.queryByText('Ask for master password')).toBeNull()

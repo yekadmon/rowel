@@ -42,6 +42,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "此 PIN 码只能在这台设备上打开这个保险库。请妥善保管主密码，以便恢复访问权限。",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "每次输错 PIN 码都会占用一次 TPM 尝试机会。此设备上的所有应用共用这一限额。",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "使用 PIN 码解锁需要兼容的保险库和可访问的 TPM 2.0 模块。",
+  "Switch to your main lockbox first.": "请先切换到主保管箱。",
   "Incorrect PIN": "PIN 码错误",
   "The TPM is unavailable. Use your master password.": "TPM 不可用。请使用主密码。",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "为防止 TPM 被锁定，已暂停 PIN 码输入。请使用主密码。",

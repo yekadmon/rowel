@@ -42,6 +42,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "Votre code PIN n’ouvre ce coffre que sur cet appareil. Conservez votre mot de passe principal pour pouvoir récupérer l’accès au coffre.",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "Chaque code PIN incorrect compte dans la limite d’essais du TPM, commune à toutes les applications de cet appareil.",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "Le déverrouillage par code PIN nécessite un coffre compatible et l’accès à un module TPM 2.0.",
+  "Switch to your main lockbox first.": "Passez d’abord à votre coffret principal.",
   "Incorrect PIN": "Code PIN incorrect",
   "The TPM is unavailable. Use your master password.": "Le TPM est indisponible. Utilisez votre mot de passe principal.",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Les tentatives de saisie du code PIN sont suspendues pour éviter de bloquer le TPM. Utilisez votre mot de passe principal.",

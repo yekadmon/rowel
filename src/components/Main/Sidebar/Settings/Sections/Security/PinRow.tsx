@@ -4,7 +4,7 @@ import type { AppStatus } from '@/api/app'
 import { disablePin, setPin } from '@/api/auth'
 import { describeError } from '@/api/errors'
 import { validPin } from '@/lib/pin'
-import { lockSettings, refreshApp, useApp } from '@/store'
+import { lockSettings, recordPinEnrollment, refreshApp, useApp } from '@/store'
 import Button from '@/components/elements/Button'
 import Field from '@/components/elements/Field'
 import Note from '@/components/elements/Note'
@@ -48,6 +48,7 @@ export default function PinRow({ gate }: { gate: NonNullable<AppStatus['pin']> }
     try {
       if (setting) await setPin(password, pin)
       else await disablePin(password)
+      recordPinEnrollment(session, setting)
       setAction(null)
       setSaved(true)
     } catch (err) {

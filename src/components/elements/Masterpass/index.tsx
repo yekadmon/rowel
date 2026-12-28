@@ -163,7 +163,8 @@ export default function Masterpass({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.repeat) doSubmit(event.currentTarget.value)
+    if (event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing)
+      doSubmit(event.currentTarget.value)
   }
 
   // The end slot holds one thing: the arrow once there is a passphrase to

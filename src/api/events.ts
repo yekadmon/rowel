@@ -25,6 +25,8 @@ import type { EntryMeta } from './types'
 export interface EventPayloads {
   /** `epoch`: where the lock left the session; older unlock results are stale. */
   'vault:locked': { epoch: number }
+  /** A lock while already closed invalidates pending input without changing screens. */
+  'unlock:reset': { epoch: number }
   /**
    * A sync pulled entries this device did not have. Carries the whole refreshed
    * list rather than a "reload" ping so the store updates in one render, and
@@ -182,6 +184,7 @@ type Camel<S extends string> = S extends `${infer Head}:${infer Tail}`
  */
 export const EVENTS: { [K in EventName as Camel<K>]: K } = {
   vaultLocked: 'vault:locked',
+  unlockReset: 'unlock:reset',
   vaultMerged: 'vault:merged',
   syncStatus: 'sync:status',
   nearbyStatus: 'nearby:status',

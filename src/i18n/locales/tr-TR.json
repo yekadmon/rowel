@@ -42,6 +42,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "PIN’iniz bu kasayı yalnızca bu cihazda açar. Erişimi kurtarabilmek için ana şifrenizi saklayın.",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "Her hatalı PIN girişi, bu cihazdaki tüm uygulamaların paylaştığı TPM deneme sınırına dahil edilir.",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "PIN ile kilit açmak için desteklenen bir kasa ve TPM 2.0 modülüne erişim gerekir.",
+  "Switch to your main lockbox first.": "Önce birincil kilitli kutunuza geçin.",
   "Incorrect PIN": "Hatalı PIN",
   "The TPM is unavailable. Use your master password.": "TPM kullanılamıyor. Ana şifrenizi kullanın.",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "TPM’nin kilitlenmesini önlemek için PIN girişi duraklatıldı. Ana şifrenizi kullanın.",

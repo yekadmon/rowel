@@ -39,6 +39,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "Your PIN opens this vault only on this device. Keep your master password for recovery.",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "Incorrect PINs count toward the TPM limit shared by all apps on this device.",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "PIN unlock requires a supported vault and access to a TPM 2.0 device.",
+  "Switch to your main lockbox first.": "Switch to your main lockbox first.",
   "Incorrect PIN": "Incorrect PIN",
   "The TPM is unavailable. Use your master password.": "The TPM is unavailable. Use your master password.",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "PIN attempts paused to avoid a TPM lockout. Use your master password.",

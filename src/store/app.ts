@@ -128,7 +128,7 @@ export interface AppState {
    * asked for it. The Rust side keeps the same check around its own awaits.
    */
   locks: number
-  /** The latest `vault:locked` epoch; `enterMain` refuses results older than it. */
+  /** The latest lock epoch, even if already sealed. Older unlock results are stale. */
   lockedAt: number
   /**
    * A backup the OS asked the app to open (`file:opened`), waiting for a
@@ -350,6 +350,20 @@ export const forgetUnlockGates = () =>
               passwordDue: undefined
             },
             biometric: { ...state.status.biometric, available: false }
+          }
+        }
+      : {}
+  )
+
+// A successful PIN command confirms enrollment even if the follow-up
+// status call fails. Only a fresh probe can say which lockboxes it opens.
+export const recordPinEnrollment = (session: number, enrolled: boolean) =>
+  useApp.setState(({ locks, status }) =>
+    locks === session && status?.pin
+      ? {
+          status: {
+            ...status,
+            pin: { ...status.pin, enrolled, available: false, passwordDue: undefined }
           }
         }
       : {}

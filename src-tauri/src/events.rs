@@ -12,6 +12,8 @@ use crate::state::SyncStatus;
 use crate::sync::setup::PackInfo;
 
 pub const VAULT_LOCKED: &str = "vault:locked";
+#[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+pub const UNLOCK_RESET: &str = "unlock:reset";
 pub const VAULT_MERGED: &str = "vault:merged";
 pub const SYNC_STATUS: &str = "sync:status";
 pub const IMPORT_PROGRESS: &str = "import:progress";
@@ -97,6 +99,18 @@ struct LockedAt {
 pub fn vault_locked(app: &AppHandle, epoch: crate::session::Epoch) {
     let _ = app.emit(
         VAULT_LOCKED,
+        LockedAt {
+            epoch: epoch.into(),
+        },
+    );
+}
+
+/// An OS lock can invalidate a PIN field even when no session was open.
+/// Unlike a vault lock this must not navigate away from onboarding.
+#[cfg(all(target_os = "linux", feature = "linux-tpm"))]
+pub fn unlock_reset(app: &AppHandle, epoch: crate::session::Epoch) {
+    let _ = app.emit(
+        UNLOCK_RESET,
         LockedAt {
             epoch: epoch.into(),
         },

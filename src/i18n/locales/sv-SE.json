@@ -42,6 +42,7 @@
   "Your PIN opens this vault only on this device. Keep your master password for recovery.": "Din pinkod öppnar bara det här valvet på den här enheten. Spara huvudlösenordet så att du kan återställa åtkomsten.",
   "Incorrect PINs count toward the TPM limit shared by all apps on this device.": "Felaktiga pinkoder räknas mot TPM-modulens gräns för antalet försök. Gränsen är gemensam för alla appar på den här enheten.",
   "PIN unlock requires a supported vault and access to a TPM 2.0 device.": "För att låsa upp med pinkod behöver du ett kompatibelt valv och åtkomst till en TPM 2.0-modul.",
+  "Switch to your main lockbox first.": "Byt först till ditt primära bankfack.",
   "Incorrect PIN": "Felaktig pinkod",
   "The TPM is unavailable. Use your master password.": "TPM-modulen är inte tillgänglig. Använd huvudlösenordet.",
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Inmatningen av pinkod har pausats för att undvika att TPM-modulen spärras. Använd huvudlösenordet.",

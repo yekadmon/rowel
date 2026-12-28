@@ -105,6 +105,7 @@ export const subscribeToEvents = (): (() => void) => {
       clearSession()
       void showLockScreen()
     }),
+    on(EVENTS.unlockReset, ({ epoch }) => lockHeard(epoch)),
     // A backup double-clicked while the app is up. The one opened *with* the
     // app is collected separately, once this is listening (see `App.tsx`).
     on(EVENTS.fileOpened, payload => fileOpened(payload.path)),

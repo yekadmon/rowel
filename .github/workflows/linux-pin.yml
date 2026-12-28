@@ -1,0 +1,69 @@
+name: Linux PIN verification
+on:
+  push:
+    branches: ['ci/linux-tpm-pin']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'yekadmon/rowel' && !contains(github.event.head_commit.message, '6ba7a5c7')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [frontend, rust, package]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check out the exact reviewed source (first parent)
+        run: |
+          git diff --exit-code HEAD^1 HEAD -- . ':!.github/workflows/linux-pin.yml'
+          git checkout --detach HEAD^1
+          echo "SOURCE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.3
+      - run: bun install --frozen-lockfile
+      - if: matrix.stage == 'frontend'
+        run: |
+          bun run lint
+          bun run build
+          bun run test
+      - if: matrix.stage != 'frontend'
+        uses: ./.github/actions/rust-setup
+        with:
+          nextest: 'true'
+      - if: matrix.stage != 'frontend'
+        run: scripts/ci-apt-install.sh libtss2-dev swtpm libtss2-tcti-swtpm0
+      - if: matrix.stage == 'rust'
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --features linux-tpm --locked --all-targets -- -D warnings
+          cargo nextest run --features linux-tpm --locked --profile ci
+          cargo test --features linux-tpm --locked --doc
+          cargo test --features linux-tpm --locked -p rowel --lib swtpm -- --ignored --nocapture
+          cd ..
+          bun scripts/crypto-crosscheck.mjs
+      - if: matrix.stage == 'package'
+        run: |
+          mkdir -p src-tauri/binaries
+          cargo build --release --locked -p rowel-cli --manifest-path src-tauri/Cargo.toml
+          cp src-tauri/target/release/rowel-cli src-tauri/binaries/rowel-cli-x86_64-unknown-linux-gnu
+          bun run tauri build --bundles deb --features linux-tpm --config src-tauri/tauri.release.conf.json --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
+          mkdir package
+          cp src-tauri/target/release/bundle/deb/*.deb package/
+          cd package
+          dpkg-deb --info *.deb
+          echo "$SOURCE" > SOURCE
+          sha256sum *.deb > SHA256SUMS
+      - if: matrix.stage == 'package'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rowel-linux-${{ env.SOURCE }}
+          path: package/
+          if-no-files-found: error
+          retention-days: 7

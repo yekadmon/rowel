@@ -78,6 +78,7 @@ const DEFAULT_SETTINGS: Settings = {
   },
   shortcuts: {},
   passwordReentryDays: 14,
+  pinUnlockDefault: 'pin',
   scanFolders: []
 }
 

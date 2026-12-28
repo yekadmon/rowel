@@ -145,7 +145,8 @@ describe('prefs', () => {
       dateFormat: 'YYYY/MM/DD' as never,
       generator: { ...DEFAULT_PREFS.generator, length: 'nope' as never },
       // An interval the row does not offer, as Rust also reads it.
-      passwordReentryDays: 21
+      passwordReentryDays: 21,
+      pinUnlockDefault: 'biometric' as never
     })
 
     const state = usePrefs.getState()
@@ -155,6 +156,7 @@ describe('prefs', () => {
     expect(state.dateFormat).toBe('MM/DD/YYYY')
     expect(state.generator.length).toBe(20)
     expect(state.passwordReentryDays).toBe(14)
+    expect(state.pinUnlockDefault).toBe('pin')
   })
 
   it('applies a patch before the write and sends only what changed', async () => {

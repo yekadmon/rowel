@@ -210,6 +210,9 @@ pub struct Settings {
     /// last typed is not a preference and is not kept here
     /// (`storage::PASSWORD_PROVED_FILE`).
     pub password_reentry_days: u32,
+    /// Which prompt the lock screen opens on when PIN unlock is available:
+    /// `"pin"` (default) or `"password"`. Read by the frontend (`useUnlock`).
+    pub pin_unlock_default: String,
     /// Desktop: the folders Health checks for `.env` files (`plaintext`), as
     /// absolute paths. Only ever written by Rust (`set_scan_folders`), after
     /// the user picked a folder in the system's own dialog: `set` refuses a
@@ -238,6 +241,7 @@ impl Default for Settings {
             browser: BrowserSettings::default(),
             shortcuts: BTreeMap::new(),
             password_reentry_days: DEFAULT_REENTRY_DAYS,
+            pin_unlock_default: "pin".into(),
             scan_folders: Vec::new(),
             auto_backup: AutoBackupSettings::default(),
         }
@@ -540,6 +544,7 @@ mod tests {
         assert!(!settings.browser.enabled);
         assert!(settings.browser.keepassxc_compat);
         assert_eq!(settings.password_reentry_days, 14);
+        assert_eq!(settings.pin_unlock_default, "pin");
         assert!(settings.scan_folders.is_empty());
         assert_eq!(settings.auto_backup, AutoBackupSettings::default());
         assert!(!settings.auto_backup.enabled);

@@ -165,6 +165,7 @@ export function useUnlock(): Unlock {
   // in render rather than in an effect, so the frame the vault changes in
   // already draws it clean.
   const [shown, setShown] = useState(vault)
+  if (chosePin && !canUsePin) setChosePin(false)
   if (shown !== vault) {
     setShown(vault)
     setCount(0)

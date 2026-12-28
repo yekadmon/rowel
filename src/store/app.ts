@@ -344,7 +344,11 @@ export const forgetUnlockGates = () =>
       ? {
           status: {
             ...state.status,
-            pin: undefined,
+            pin: state.status.pin && {
+              ...state.status.pin,
+              available: false,
+              passwordDue: undefined
+            },
             biometric: { ...state.status.biometric, available: false }
           }
         }

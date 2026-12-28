@@ -197,7 +197,11 @@ describe('WorkspacePicker', () => {
 
     await waitFor(() => expect(useApp.getState().switching).toBe(false))
     expect(useApp.getState().status?.biometric.available).toBe(false)
-    expect(useApp.getState().status?.pin?.available).toBeFalsy()
+    expect(useApp.getState().status?.pin).toEqual({
+      available: false,
+      canEnroll: true,
+      enrolled: true
+    })
   })
 
   it('puts the gate back when the switch is refused', async () => {

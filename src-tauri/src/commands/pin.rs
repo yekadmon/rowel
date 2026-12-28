@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use zeroize::Zeroizing;
 
 use super::{blocking, same_session, setup::begin_step, unlocked_epoch};
@@ -55,7 +55,10 @@ fn installed_root(app: &AppHandle) -> Result<PathBuf> {
     if storage::portable_root().is_some() {
         return Err(Error::PinUnavailable);
     }
-    let root = storage::root_dir(app)?;
+    storage::root_dir(app)
+}
+
+fn require_primary(root: &Path) -> Result<()> {
     if !root
         .join(storage::DB_FILE)
         .metadata()
@@ -63,7 +66,7 @@ fn installed_root(app: &AppHandle) -> Result<PathBuf> {
     {
         return Err(Error::PinStale);
     }
-    Ok(root)
+    Ok(())
 }
 
 fn validate(pin: &str) -> Result<()> {
@@ -143,7 +146,11 @@ fn publish(
             storage::remove_if_present(&path)?;
         }
     }
-    std::fs::File::open(root)?.sync_all()?;
+    // The change is already visible. As in core::atomic, a filesystem
+    // without directory sync must not report a failed change to the caller.
+    if let Ok(dir) = std::fs::File::open(root) {
+        let _ = dir.sync_all();
+    }
     Ok(())
 }
 
@@ -158,17 +165,17 @@ pub async fn set_pin(
     let _step = begin_step(&state)?;
     let epoch = unlocked_epoch(&state)?;
     let root = installed_root(&app)?;
+    require_primary(&root)?;
     let material =
         super::vault_password::verify_master_password(&app, &root, &state, password).await?;
     same_session(&state, epoch)?;
-    let dir = root.clone();
-    let staged = blocking(move || {
-        enroll(&dir, &material, |data| {
+    blocking(move || {
+        let staged = enroll(&root, &material, |data| {
             tpm::seal(tpm::device()?, &pin, data)
-        })
+        })?;
+        publish(&root, &app.state::<AppState>(), epoch, Some(staged))
     })
-    .await?;
-    publish(&root, &state, epoch, Some(staged))
+    .await
 }
 
 #[tauri::command]
@@ -180,8 +187,9 @@ pub async fn disable_pin(
     let _step = begin_step(&state)?;
     let epoch = unlocked_epoch(&state)?;
     let root = installed_root(&app)?;
+    require_primary(&root)?;
     super::vault_password::verify_master_password(&app, &root, &state, password).await?;
-    publish(&root, &state, epoch, None)
+    blocking(move || publish(&root, &app.state::<AppState>(), epoch, None)).await
 }
 
 fn stale_key(e: Error) -> Error {
@@ -202,13 +210,14 @@ pub async fn unlock_pin(
     let ticket = {
         let session = state.session.lock();
         if session.is_live() {
-            return Err(Error::VaultAlreadyOpen);
+            return Err(Error::StaleSession);
         }
         session.ticket()
     };
     let root = installed_root(&app)?;
     auth::recover_interrupted_rekey_in(&root)?;
     auth::recover_interrupted_rekey(&app, &state)?;
+    require_primary(&root)?;
     if let Some(days) = password_due(&app) {
         return Err(Error::PasswordReentryDue { days });
     }
@@ -380,17 +389,16 @@ mod tests {
             ))
             .unwrap()
         };
-        for _ in 0..100 {
+        let expected = emulator.0.id().to_string();
+        let ready = (0..100).any(|_| {
             assert!(emulator.0.try_wait().unwrap().is_none());
-            if pid.is_file() {
-                break;
+            if fs::read_to_string(&pid).is_ok_and(|s| s.trim() == expected) {
+                return true;
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-        assert_eq!(
-            fs::read_to_string(pid).unwrap().trim(),
-            emulator.0.id().to_string()
-        );
+            false
+        });
+        assert!(ready, "swtpm did not publish its PID");
         assert!(emulator.0.try_wait().unwrap().is_none());
         // A fresh simulator starts with no lockout authorization. Only this
         // disposable instance is provisioned, and only by the test.

@@ -44,7 +44,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "PIN attempts paused to avoid a TPM lockout. Use your master password.",
   "Use your master password and set up your PIN again.": "Use your master password and set up your PIN again.",
   "How often Rowel asks for your master password instead of your PIN": "How often {{appName}} asks for your master password instead of your PIN",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "PIN unlock turns off if you change your master password or replace or remove your recovery kit.",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.",
   "Unlock with Touch ID or Windows Hello": "Unlock with Touch ID or Windows Hello",
   "Store your vault key in the OS secure store, released only after a biometric check.": "Store your vault key in the OS secure store, released only after a biometric check.",
   "Biometric unlock failed": "Biometric unlock failed",

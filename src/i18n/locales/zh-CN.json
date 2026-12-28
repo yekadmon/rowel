@@ -47,7 +47,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "为防止 TPM 被锁定，已暂停 PIN 码输入。请使用主密码。",
   "Use your master password and set up your PIN again.": "请使用主密码解锁，然后重新设置 PIN 码。",
   "How often Rowel asks for your master password instead of your PIN": "{{appName}} 多久会要求你输入一次主密码来代替 PIN 码",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "更改主密码、更换或移除恢复套件后，PIN 码解锁将自动停用。",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "更改主密码会停用 PIN 码解锁。创建、更换或移除恢复套件也可能停用此功能。",
   "Unlock with Touch ID or Windows Hello": "使用 Touch ID 或 Windows Hello 解锁",
   "Store your vault key in the OS secure store, released only after a biometric check.": "将保险库密钥存入系统安全存储，仅在通过生物识别校验后释放。",
   "Biometric unlock failed": "生物识别解锁失败",

@@ -47,6 +47,17 @@ describe('PIN unlock', () => {
     expect(screen.getByPlaceholderText('Master Password')).toBeEnabled()
   })
 
+  it('keeps the password being typed when the PIN becomes available again', async () => {
+    seedApp({ pin: enrolled })
+    render(<Auth biometric={false} />)
+    await choosePin()
+    act(() => seedApp({ pin: { ...enrolled, available: false } }))
+    await userEvent.type(screen.getByPlaceholderText('Master Password'), 'secret')
+    act(() => seedApp({ pin: enrolled }))
+    expect(screen.getByPlaceholderText('Master Password')).toHaveValue('secret')
+    expect(button('Unlock with PIN')).toBeEnabled()
+  })
+
   it('never spends a TPM attempt on malformed input, and forgets an incorrect PIN', async () => {
     seedApp({ pin: enrolled })
     mockCommand('unlock_pin', () => Promise.reject({ kind: 'pinInvalid', message: 'failed' }))

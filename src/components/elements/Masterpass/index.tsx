@@ -210,7 +210,7 @@ export default function Masterpass({
         <div className="relative min-w-0 flex-1">
           <input
             ref={inputRef}
-            type={reveal ? 'text' : 'password'}
+            type={!pin && reveal ? 'text' : 'password'}
             inputMode={pin ? 'numeric' : undefined}
             aria-label={pin ? placeholder : undefined}
             className={cx(

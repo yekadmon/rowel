@@ -47,7 +47,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Les tentatives de saisie du code PIN sont suspendues pour éviter de bloquer le TPM. Utilisez votre mot de passe principal.",
   "Use your master password and set up your PIN again.": "Utilisez votre mot de passe principal, puis configurez à nouveau votre code PIN.",
   "How often Rowel asks for your master password instead of your PIN": "À quelle fréquence {{appName}} vous demande votre mot de passe principal au lieu de votre code PIN",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "Le déverrouillage par code PIN sera désactivé si vous modifiez votre mot de passe principal ou si vous remplacez ou supprimez votre kit de récupération.",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "Changer votre mot de passe principal désactive le déverrouillage par code PIN. Créer, remplacer ou supprimer un kit de récupération peut aussi le désactiver.",
   "Unlock with Touch ID or Windows Hello": "Déverrouiller avec Touch ID ou Windows Hello",
   "Store your vault key in the OS secure store, released only after a biometric check.": "Conserver la clé de votre coffre dans le stockage sécurisé du système, libérée uniquement après une vérification biométrique.",
   "Biometric unlock failed": "Échec du déverrouillage biométrique",

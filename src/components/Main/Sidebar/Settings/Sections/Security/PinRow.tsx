@@ -119,42 +119,46 @@ export default function PinRow({ gate }: { gate: NonNullable<AppStatus['pin']> }
         )
       }
     >
-      {action && (
-        <div className="flex max-w-sm animate-fade flex-col gap-3">
-          {setting && (
-            <>
-              <Note>
-                {t('Incorrect PINs count toward the TPM limit shared by all apps on this device.')}
-              </Note>
-              {field('pin', t('New PIN'))}
-              <Note tone={pin && !validPin(pin) ? 'bad' : 'muted'}>
-                {t('Use 6–12 digits for your PIN.')}
-              </Note>
-              {field('repeat', t('Confirm PIN'))}
-              {repeat && repeat !== pin && <Note tone="bad">{t('The PINs do not match.')}</Note>}
-            </>
+      {(action || saved || gate.enrolled) && (
+        <>
+          {action && (
+            <div className="flex max-w-sm animate-fade flex-col gap-3">
+              {setting && (
+                <>
+                  <Note>
+                    {t('Incorrect PINs count toward the TPM limit shared by all apps on this device.')}
+                  </Note>
+                  {field('pin', t('New PIN'))}
+                  <Note tone={pin && !validPin(pin) ? 'bad' : 'muted'}>
+                    {t('Use 6–12 digits for your PIN.')}
+                  </Note>
+                  {field('repeat', t('Confirm PIN'))}
+                  {repeat && repeat !== pin && <Note tone="bad">{t('The PINs do not match.')}</Note>}
+                </>
+              )}
+              {field('password', t('Master password'))}
+              {error && <Note tone="bad">{error}</Note>}
+              <div>
+                <Button
+                  variant={setting ? 'primary' : 'danger'}
+                  disabled={!ready}
+                  loading={busy}
+                  onClick={() => void submit()}
+                >
+                  {setting ? setLabel : t('Disable PIN')}
+                </Button>
+              </div>
+            </div>
           )}
-          {field('password', t('Master password'))}
-          {error && <Note tone="bad">{error}</Note>}
-          <div>
-            <Button
-              variant={setting ? 'primary' : 'danger'}
-              disabled={!ready}
-              loading={busy}
-              onClick={() => void submit()}
-            >
-              {setting ? setLabel : t('Disable PIN')}
-            </Button>
-          </div>
-        </div>
-      )}
-      {saved && <Note tone="good">{t('Saved')}</Note>}
-      {(setting || gate.enrolled) && (
-        <Note className="mt-2">
-          {t(
-            'PIN unlock turns off if you change your master password or replace or remove your recovery kit.'
+          {saved && <Note tone="good">{t('Saved')}</Note>}
+          {(setting || gate.enrolled) && (
+            <Note className={action || saved ? 'mt-2' : undefined}>
+              {t(
+                'Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.'
+              )}
+            </Note>
           )}
-        </Note>
+        </>
       )}
     </SettingsRow>
   )

@@ -47,7 +47,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Inmatningen av pinkod har pausats för att undvika att TPM-modulen spärras. Använd huvudlösenordet.",
   "Use your master password and set up your PIN again.": "Använd huvudlösenordet och ställ in pinkoden igen.",
   "How often Rowel asks for your master password instead of your PIN": "Hur ofta {{appName}} ber om huvudlösenordet i stället för pinkoden",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "Upplåsning med pinkod stängs av om du ändrar huvudlösenordet eller byter ut eller tar bort återställningskitet.",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "Om du ändrar huvudlösenordet stängs upplåsning med pinkod av. Den kan också stängas av när du skapar, byter ut eller tar bort ett återställningskit.",
   "Unlock with Touch ID or Windows Hello": "Lås upp med Touch ID eller Windows Hello",
   "Store your vault key in the OS secure store, released only after a biometric check.": "Lagra valvnyckeln i systemets säkra lagring, där den frisläpps först efter en biometrisk kontroll.",
   "Biometric unlock failed": "Biometrisk upplåsning misslyckades",

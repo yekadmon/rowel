@@ -47,7 +47,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Ввод PIN-кода временно отключён, чтобы не заблокировать TPM. Введите мастер-пароль.",
   "Use your master password and set up your PIN again.": "Войдите с мастер-паролем и задайте PIN-код заново.",
   "How often Rowel asks for your master password instead of your PIN": "Как часто {{appName}} запрашивает мастер-пароль вместо PIN-кода",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "Если вы смените мастер-пароль, замените или удалите набор восстановления, разблокировка по PIN-коду отключится.",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "При смене мастер-пароля разблокировка по PIN-коду отключается. Она также может отключиться при создании, замене или удалении набора восстановления.",
   "Unlock with Touch ID or Windows Hello": "Разблокировка через Touch ID или Windows Hello",
   "Store your vault key in the OS secure store, released only after a biometric check.": "Ключ хранилища сохраняется в защищённом хранилище системы и выдаётся только после биометрической проверки.",
   "Biometric unlock failed": "Не удалось разблокировать по биометрии",

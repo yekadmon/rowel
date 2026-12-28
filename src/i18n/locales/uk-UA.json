@@ -47,7 +47,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "Введення PIN-коду тимчасово вимкнено, щоб уникнути блокування TPM. Введіть головний пароль.",
   "Use your master password and set up your PIN again.": "Увійдіть за допомогою головного пароля й задайте PIN-код знову.",
   "How often Rowel asks for your master password instead of your PIN": "Як часто {{appName}} запитує головний пароль замість PIN-коду",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "Якщо ви зміните головний пароль, заміните або видалите набір відновлення, розблокування за PIN-кодом вимкнеться.",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "Зміна головного пароля вимикає розблокування за PIN-кодом. Створення, заміна або видалення набору відновлення також може вимкнути цю функцію.",
   "Unlock with Touch ID or Windows Hello": "Розблокування через Touch ID або Windows Hello",
   "Store your vault key in the OS secure store, released only after a biometric check.": "Зберігати ключ сховища в захищеному сховищі системи — він видається лише після біометричної перевірки.",
   "Biometric unlock failed": "Біометрію не пройдено",

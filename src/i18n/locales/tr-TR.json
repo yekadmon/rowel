@@ -47,7 +47,7 @@
   "PIN attempts paused to avoid a TPM lockout. Use your master password.": "TPM’nin kilitlenmesini önlemek için PIN girişi duraklatıldı. Ana şifrenizi kullanın.",
   "Use your master password and set up your PIN again.": "Ana şifrenizi kullanın ve PIN’inizi yeniden belirleyin.",
   "How often Rowel asks for your master password instead of your PIN": "{{appName}} uygulamasının PIN yerine ne sıklıkla ana şifrenizi soracağı",
-  "PIN unlock turns off if you change your master password or replace or remove your recovery kit.": "Ana şifrenizi değiştirirseniz veya kurtarma kitinizi yeniler ya da kaldırırsanız PIN ile kilit açma devre dışı kalır.",
+  "Changing your master password turns off PIN unlock. Creating, replacing or removing a recovery kit can also turn it off.": "Ana şifrenizi değiştirdiğinizde PIN ile kilit açma devre dışı kalır. Kurtarma kiti oluşturduğunuzda, değiştirdiğinizde veya kaldırdığınızda da bu özellik devre dışı kalabilir.",
   "Unlock with Touch ID or Windows Hello": "Touch ID veya Windows Hello ile kilit açma",
   "Store your vault key in the OS secure store, released only after a biometric check.": "Kasa anahtarınız işletim sisteminin güvenli deposunda saklanır ve yalnızca biyometrik doğrulamadan sonra serbest bırakılır.",
   "Biometric unlock failed": "Biyometrik kilit açma başarısız oldu",

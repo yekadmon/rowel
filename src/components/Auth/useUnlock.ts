@@ -18,6 +18,7 @@ import {
 import {
   enterMain,
   useApp,
+  usePrefs,
   selectActiveWorkspace,
   selectWorkspaces,
   type AppState
@@ -114,7 +115,7 @@ export interface Unlock {
    */
   retry?: () => void
   biometric: () => void
-  /** A PIN is only ever tried after the user chooses it and submits the card. */
+  /** Whether the card is asking for a PIN; only submitted on explicit confirmation. */
   pin: boolean
   togglePin?: () => void
   /**
@@ -136,7 +137,8 @@ export function useUnlock(): Unlock {
   const { t } = useTranslation()
   const [error, setError] = useState<string | null>(null)
   const [inlineError, setInlineError] = useState(false)
-  const [chosePin, setChosePin] = useState(false)
+  const [chosePin, setChosePin] = useState<boolean | null>(null)
+  const [pinFallback, setPinFallback] = useState(false)
   const [retryAfter, setRetryAfter] = useState(0)
   const [count, setCount] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
@@ -145,11 +147,12 @@ export function useUnlock(): Unlock {
   // way to it: as the launch probe reported it, or as a refused unlock did
   // when the probe was older than the interval. Said in the status line.
   const [refusedDays, setRefusedDays] = useState<number | null>(null)
+  const defaultPin = usePrefs(state => state.pinUnlockDefault === 'pin')
   const gate = useApp(state => state.status?.pin)
   const dueDays =
     useApp(state => state.status?.biometric.passwordDue) ?? gate?.passwordDue ?? refusedDays
   const canUsePin = !!gate?.available && !moving && dueDays === null
-  const pin = canUsePin && chosePin
+  const pin = canUsePin && (chosePin ?? defaultPin)
   const lockedAt = useApp(state => state.lockedAt)
   const org = useApp(orgInFront)
   const holdTimer = useRef(0)
@@ -165,12 +168,12 @@ export function useUnlock(): Unlock {
   // in render rather than in an effect, so the frame the vault changes in
   // already draws it clean.
   const [shown, setShown] = useState(vault)
-  if (chosePin && !canUsePin) setChosePin(false)
+  if (chosePin === true && !canUsePin) setChosePin(false)
   if (shown !== vault) {
     setShown(vault)
     setCount(0)
     setMoving(null)
-    setChosePin(false)
+    setChosePin(pinFallback ? false : null)
     if (retryAfter <= 0) setError(null)
   }
 
@@ -178,6 +181,7 @@ export function useUnlock(): Unlock {
     setError(null)
     setInlineError(false)
     setCount(0)
+    if (!pin) setPinFallback(false)
     setChosePin(!pin)
   }
 
@@ -272,6 +276,7 @@ export function useUnlock(): Unlock {
             const message = describeError(err) || t('Something went wrong')
             const needsPassword =
               kind === 'pinBlocked' || kind === 'pinUnavailable' || kind === 'pinStale'
+            if (needsPassword) setPinFallback(true)
             setError(
               org && needsPassword
                 ? `${t('Switch to your main lockbox first.')} ${message}`
@@ -338,7 +343,10 @@ export function useUnlock(): Unlock {
   }, [])
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    if (!pin) setCount(event.currentTarget.value.length)
+    if (!pin) {
+      setCount(event.currentTarget.value.length)
+      if (chosePin === null) setChosePin(false)
+    }
     if (retryAfter <= 0) setError(null)
   }
 

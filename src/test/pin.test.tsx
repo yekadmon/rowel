@@ -5,7 +5,7 @@ import Auth from '@/components/Auth'
 import LockScreen from '@/components/Auth/LockScreen'
 import Security from '@/components/Main/Sidebar/Settings/Sections/Security'
 import { EVENTS } from '@/api/events'
-import { useApp } from '@/store'
+import { useApp, usePrefs } from '@/store'
 import { subscribeToEvents } from '@/store/events'
 import { emitEvent } from './events'
 import { appStatusDefault, calls, mockCommand, mockCommandOnce } from './ipc'
@@ -21,12 +21,10 @@ describe('PIN unlock', () => {
   it.each([
     ['wide', Auth],
     ['compact', LockScreen]
-  ] as const)('requires explicit selection and submission in %s layout', async (_, Shell) => {
+  ] as const)('defaults to PIN when enabled and submits only on Enter in %s layout', async (_, Shell) => {
     seedApp({ pin: enrolled })
     mockCommand('unlock_pin', () => ({ entries: [], syncConfigured: false, session: 1 }))
     render(<Shell biometric={false} />)
-    await userEvent.type(screen.getByPlaceholderText('Master Password'), 'secret')
-    await choosePin()
     expect(input()).toHaveValue('')
     expect(input()).toHaveAttribute('type', 'password')
     await userEvent.type(input(), '012345')
@@ -36,6 +34,15 @@ describe('PIN unlock', () => {
     expect(calls('unlock_pin')).toEqual([{ pin: '012345' }])
     expect(calls('unlock')).toHaveLength(0)
     await waitFor(() => expect(useApp.getState().flow).toBe('main'))
+  })
+
+  it('starts on the master password when configured as the default unlock method', async () => {
+    seedApp({ pin: enrolled })
+    usePrefs.setState({ pinUnlockDefault: 'password' })
+    render(<Auth biometric={false} />)
+    await userEvent.type(screen.getByPlaceholderText('Master Password'), 'secret')
+    await choosePin()
+    expect(input()).toHaveValue('')
   })
 
   it('offers only the password when re-entry is due or the active lockbox has no sealed key', () => {
@@ -51,7 +58,6 @@ describe('PIN unlock', () => {
   it('keeps the password being typed when the PIN becomes available again', async () => {
     seedApp({ pin: enrolled })
     render(<Auth biometric={false} />)
-    await choosePin()
     act(() => seedApp({ pin: { ...enrolled, available: false } }))
     await userEvent.type(screen.getByPlaceholderText('Master Password'), 'secret')
     act(() => seedApp({ pin: enrolled }))
@@ -63,7 +69,6 @@ describe('PIN unlock', () => {
     seedApp({ pin: enrolled })
     mockCommand('unlock_pin', () => Promise.reject({ kind: 'pinInvalid', message: 'failed' }))
     render(<Auth biometric={false} />)
-    await choosePin()
     await userEvent.type(input(), '1a2345{Enter}')
     expect(calls('unlock_pin')).toHaveLength(0)
     await userEvent.type(input(), '012345{Enter}')
@@ -81,7 +86,6 @@ describe('PIN unlock', () => {
     seedApp({ pin: enrolled })
     mockCommand('app_status', () => ({ ...appStatusDefault(), pin: enrolled }))
     render(<Auth biometric={false} />)
-    await choosePin()
     await userEvent.type(input(), '001')
     fireEvent.blur(window)
     expect(input()).toHaveValue('')
@@ -103,21 +107,19 @@ describe('PIN unlock', () => {
   })
 
   it('directs an org lockbox to the main lockbox on a blocked PIN', async () => {
-    seedApp({
-      pin: enrolled,
-      workspaces: [
-        { id: 'default', name: 'Main' },
-        { id: 'org1', name: 'Acme', server: 'https://rowel.acme.test' }
-      ],
-      activeWorkspace: 'org1'
-    })
+    const workspaces = [
+      { id: 'default', name: 'Main' },
+      { id: 'org1', name: 'Acme', server: 'https://rowel.acme.test' }
+    ]
+    seedApp({ pin: enrolled, workspaces, activeWorkspace: 'org1' })
     mockCommand('unlock_pin', () => Promise.reject({ kind: 'pinBlocked', message: 'failed' }))
     render(<Auth biometric={false} />)
-    await choosePin()
     await userEvent.type(input(), '012345{Enter}')
     expect(await screen.findByText(/Switch to your main lockbox first/)).toHaveTextContent(
       'avoid a TPM lockout'
     )
+    act(() => seedApp({ pin: enrolled, workspaces, activeWorkspace: 'default' }))
+    expect(screen.getByPlaceholderText('Master Password')).toHaveValue('')
   })
 
   it.each([
@@ -129,7 +131,6 @@ describe('PIN unlock', () => {
     seedApp({ pin: enrolled })
     mockCommand('unlock_pin', () => Promise.reject({ kind, message: 'failed', reentryDays: 14 }))
     render(<Auth biometric={false} />)
-    await choosePin()
     await userEvent.type(input(), '012345{Enter}')
     expect(await screen.findByText(reason)).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Master Password')).toHaveValue('')
@@ -177,7 +178,17 @@ describe('PIN settings', () => {
     mockCommand('app_status', () => Promise.reject({ kind: 'other', message: 'offline' }))
     await userEvent.type(screen.getByLabelText('Master password'), 'owner{Enter}')
     await waitFor(() => expect(screen.queryByText('Disable PIN')).toBeNull())
+    expect(screen.queryByText('Default unlock method')).toBeNull()
     expect(screen.queryByText('Ask for master password')).toBeNull()
     expect(calls('disable_pin')).toEqual([{ password: 'wrong' }, { password: 'owner' }])
+  })
+
+  it('lets an enrolled user choose whether PIN or master password opens first', async () => {
+    seedApp({ pin: enrolled })
+    render(<Security />)
+    expect(screen.getByTestId('settings-pin-default-pin')).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(screen.getByTestId('settings-pin-default-password'))
+    expect(usePrefs.getState().pinUnlockDefault).toBe('password')
+    expect(calls('set_settings')).toContainEqual({ patch: { pinUnlockDefault: 'password' } })
   })
 })

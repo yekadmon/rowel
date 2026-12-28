@@ -1174,8 +1174,10 @@ An installed Linux build with the `linux-tpm` feature can offer **Settings ›
 Security › Unlock with PIN**. Set, change and disable each require an open
 session and a freshly verified master password under the primary's backoff.
 Choose 6–12 digits, ideally random and unique to Rowel. Enter the PIN twice.
-The password remains the default after manual lock, screen lock or restart.
-PIN use is explicit and never answers a browser request, export or step-up.
+When PIN unlock is available, the lock screen opens on PIN by default; you can
+switch the default back to the master password in **Settings › Security ›
+Default unlock method**. PIN unlock still requires explicit submission and
+never answers a browser request, export or step-up.
 The same password re-entry interval applies as for biometrics. A missing or
 unreadable proof requires the password. Unlocking by PIN never refreshes it.
 

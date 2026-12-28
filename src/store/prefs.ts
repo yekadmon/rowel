@@ -2,10 +2,12 @@ import { create } from 'zustand'
 import {
   DATE_FORMATS,
   DEFAULT_REENTRY_DAYS,
+  PIN_UNLOCK_DEFAULTS,
   REENTRY_DAYS,
   SORT_MODES,
   setSettings,
   type DateFormat,
+  type PinUnlockDefault,
   type Settings,
   type SortMode
 } from '@/api/app'
@@ -63,6 +65,7 @@ export const DEFAULT_PREFS: Settings = {
   },
   shortcuts: {},
   passwordReentryDays: DEFAULT_REENTRY_DAYS,
+  pinUnlockDefault: 'pin',
   scanFolders: []
 }
 
@@ -110,6 +113,9 @@ const sanitize = (raw: Partial<Settings>): Settings => {
     passwordReentryDays: REENTRY_DAYS.includes(raw.passwordReentryDays as number)
       ? (raw.passwordReentryDays as number)
       : DEFAULT_REENTRY_DAYS,
+    pinUnlockDefault: PIN_UNLOCK_DEFAULTS.includes(raw.pinUnlockDefault as PinUnlockDefault)
+      ? (raw.pinUnlockDefault as PinUnlockDefault)
+      : DEFAULT_PREFS.pinUnlockDefault,
     scanFolders: Array.isArray(raw.scanFolders)
       ? raw.scanFolders.filter(folder => typeof folder === 'string')
       : []

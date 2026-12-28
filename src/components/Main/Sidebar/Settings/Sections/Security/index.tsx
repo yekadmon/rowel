@@ -4,6 +4,7 @@ import SettingsGroup from '@/components/elements/SettingsGroup'
 import MasterPasswordRow from './MasterPasswordRow'
 import BiometricRow from './BiometricRow'
 import PinRow from './PinRow'
+import PinDefaultRow from './PinDefaultRow'
 import ReentryRow from './ReentryRow'
 import SessionGroup from './SessionGroup'
 import GeneratorGroup from './GeneratorGroup'
@@ -20,6 +21,7 @@ export default function Security() {
       <SettingsGroup label={t('Unlock')}>
         <MasterPasswordRow />
         {pin ? <PinRow gate={pin} /> : <BiometricRow />}
+        <PinDefaultRow />
         <ReentryRow />
       </SettingsGroup>
       <RecoveryKit />

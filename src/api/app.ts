@@ -26,6 +26,9 @@ export type SortMode = 'recent' | 'created' | 'alpha'
 // In menu order, which is also what ⌘1, ⌘2, … number.
 export const SORT_MODES: SortMode[] = ['alpha', 'recent', 'created']
 
+export type PinUnlockDefault = 'pin' | 'password'
+export const PIN_UNLOCK_DEFAULTS: PinUnlockDefault[] = ['pin', 'password']
+
 /**
  * Every preference, owned and persisted by Rust (`settings.json` in the app
  * data dir). The unions narrow what Rust stores as plain strings — a value from
@@ -78,6 +81,8 @@ export interface Settings {
   shortcuts: ShortcutOverrides
   /** Days before biometric or PIN unlock asks for the master password again. */
   passwordReentryDays: number
+  /** Which prompt the lock screen opens on when PIN unlock is available. */
+  pinUnlockDefault: PinUnlockDefault
   /**
    * Desktop: the folders Health checks for `.env` files, as absolute paths.
    * Read-only here: Rust refuses a `set_settings` patch naming them, and a

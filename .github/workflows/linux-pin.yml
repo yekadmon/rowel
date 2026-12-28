@@ -42,6 +42,7 @@ jobs:
         working-directory: src-tauri
         run: |
           cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
           cargo clippy --features linux-tpm --locked --all-targets -- -D warnings
           cargo nextest run --features linux-tpm --locked --profile ci
           cargo test --features linux-tpm --locked --doc
@@ -53,11 +54,14 @@ jobs:
           mkdir -p src-tauri/binaries
           cargo build --release --locked -p rowel-cli --manifest-path src-tauri/Cargo.toml
           cp src-tauri/target/release/rowel-cli src-tauri/binaries/rowel-cli-x86_64-unknown-linux-gnu
-          bun run tauri build --bundles deb --features linux-tpm --config src-tauri/tauri.release.conf.json --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
+          bun run tauri build --bundles deb --features linux-tpm --config src-tauri/tauri.release.conf.json --config '{"bundle":{"createUpdaterArtifacts":false,"linux":{"deb":{"depends":["libtss2-esys-3.0.2-0t64","libtss2-tctildr0t64","libtss2-mu-4.0.1-0t64","libtss2-tcti-device0t64"]}}}}' -- --locked
           mkdir package
           cp src-tauri/target/release/bundle/deb/*.deb package/
           cd package
           dpkg-deb --info *.deb
+          for library in libwebkit2gtk-4.1-0 libgtk-3-0 libtss2-esys-3.0.2-0t64 libtss2-tctildr0t64 libtss2-mu-4.0.1-0t64 libtss2-tcti-device0t64; do
+            dpkg-deb -f *.deb Depends | grep -Fw "$library"
+          done
           echo "$SOURCE" > SOURCE
           sha256sum *.deb > SHA256SUMS
       - if: matrix.stage == 'package'

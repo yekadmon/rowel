@@ -17,9 +17,9 @@
 //! manifest names is [`crate::relay`], whichever binary runs it.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 /// A name a browser finds this host by, and the extensions it lets in.
@@ -87,10 +87,27 @@ pub fn is_firefox_extension(arg: &str) -> bool {
         .any(|host| host.firefox_extensions.contains(&arg))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Family {
+    #[default]
     Chromium,
     Firefox,
+}
+
+/// A user-configured browser profile or native messaging hosts directory.
+///
+/// `path` may be either a browser's user-data/profile directory (for example
+/// `~/.local/share/ardia-uspro/Chromium` or `~/.config/google-chrome-main`) or
+/// a direct `NativeMessagingHosts` / `native-messaging-hosts` directory.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomBrowser {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    #[serde(default)]
+    pub family: Family,
 }
 
 #[derive(Debug)]
@@ -173,6 +190,21 @@ pub struct Status {
     pub detected: bool,
     pub installed: bool,
     pub conflict: bool,
+}
+
+/// One user-configured browser path as Settings shows it.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomStatus {
+    pub path: String,
+    pub hosts_dir: String,
+    pub label: String,
+    pub family: Family,
+    pub detected: bool,
+    pub installed: bool,
+    pub conflict: bool,
+    /// Another host (such as `rowel serve`) holds Rowel's own host name here.
+    pub host_conflict: bool,
 }
 
 /// The manifest registering `host` for one family, naming `exe` as the
@@ -405,6 +437,355 @@ pub fn status_in(places: &impl Places, exe: Option<&Path>, compat: bool) -> Vec<
         .collect()
 }
 
+/// What registering or unregistering did at one custom path.
+#[derive(Debug)]
+pub struct CustomOutcome {
+    pub path: String,
+    pub label: String,
+    pub host: &'static str,
+    pub change: Change,
+}
+
+/// Normalize a user-supplied custom browser path: trim whitespace, expand a
+/// leading `~` against `home`, require an absolute path, and strip redundant
+/// separators or `.` segments.
+pub fn normalize_custom_path(raw: &str, home: Option<&Path>) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Enter a folder path.".into());
+    }
+    let expanded = if trimmed == "~" {
+        home.ok_or_else(|| "Could not resolve home directory for ~.".to_string())?
+            .to_path_buf()
+    } else if let Some(rest) = trimmed
+        .strip_prefix("~/")
+        .or_else(|| trimmed.strip_prefix("~\\"))
+    {
+        home.ok_or_else(|| "Could not resolve home directory for ~.".to_string())?
+            .join(rest)
+    } else {
+        PathBuf::from(trimmed)
+    };
+    if !expanded.is_absolute() {
+        return Err("Enter an absolute folder path (or start with ~/).".into());
+    }
+    let mut normalized = PathBuf::new();
+    for component in expanded.components() {
+        if component != Component::CurDir {
+            normalized.push(component);
+        }
+    }
+    Ok(normalized)
+}
+
+/// Whether `path` already names a `NativeMessagingHosts` /
+/// `native-messaging-hosts` directory directly rather than a parent profile
+/// directory.
+pub fn is_hosts_dir(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.eq_ignore_ascii_case("NativeMessagingHosts")
+                || name.eq_ignore_ascii_case("native-messaging-hosts")
+        })
+}
+
+fn hosts_subdir(mac: bool, family: Family) -> &'static str {
+    match family {
+        Family::Chromium => "NativeMessagingHosts",
+        Family::Firefox if mac => "NativeMessagingHosts",
+        Family::Firefox => "native-messaging-hosts",
+    }
+}
+
+/// Resolve the directory where native messaging manifests live for a custom
+/// browser `path` and `family` on macOS (`mac`) or Linux/other platforms.
+pub fn resolve_hosts_dir_for(mac: bool, path: &Path, family: Family) -> PathBuf {
+    if is_hosts_dir(path) {
+        path.to_path_buf()
+    } else {
+        path.join(hosts_subdir(mac, family))
+    }
+}
+
+/// Resolve the directory where native messaging manifests live on this
+/// platform.
+pub fn resolve_hosts_dir(path: &Path, family: Family) -> PathBuf {
+    resolve_hosts_dir_for(cfg!(target_os = "macos"), path, family)
+}
+
+/// Whether a custom browser path seems to be present on disk: for a direct
+/// `NativeMessagingHosts` path, either the folder itself or its immediate
+/// profile parent exists; for a profile/user-data directory, the folder itself
+/// exists.
+pub fn custom_detected(path: &Path) -> bool {
+    if is_hosts_dir(path) {
+        path.is_dir() || path.parent().is_some_and(Path::is_dir)
+    } else {
+        path.is_dir()
+    }
+}
+
+/// Derive a human-friendly label from a custom browser path when the user did
+/// not provide one. Generic leaf directories (such as `Chromium` under
+/// `ardia-uspro/Chromium`) include their non-generic parent so sibling
+/// profiles stay distinguishable.
+pub fn default_custom_label(path: &Path) -> String {
+    const GENERIC_LEAVES: &[&str] = &[
+        "chromium", "chrome", "default", "firefox", "mozilla", "browser", "profile",
+    ];
+    const GENERIC_PARENTS: &[&str] = &[
+        ".config",
+        ".local",
+        "share",
+        "application support",
+        "home",
+        "users",
+        "appdata",
+        "roaming",
+        "local",
+        "var",
+        "opt",
+        "etc",
+    ];
+
+    let base = if is_hosts_dir(path) {
+        path.parent().unwrap_or(path)
+    } else {
+        path
+    };
+    let Some(leaf) = base.file_name().and_then(|name| name.to_str()) else {
+        return path.display().to_string();
+    };
+    let leaf_generic = GENERIC_LEAVES
+        .iter()
+        .any(|generic| leaf.eq_ignore_ascii_case(generic));
+    if leaf_generic {
+        if let Some(parent) = base
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|name| name.to_str())
+        {
+            let parent_generic = GENERIC_PARENTS
+                .iter()
+                .any(|generic| parent.eq_ignore_ascii_case(generic));
+            if !parent_generic {
+                return format!("{parent} · {leaf}");
+            }
+        }
+    }
+    leaf.to_string()
+}
+
+/// The label Settings shows for a custom browser entry: the user's own when
+/// non-blank, otherwise derived from its path.
+pub fn display_label(custom: &CustomBrowser) -> String {
+    let trimmed = custom.label.trim();
+    if !trimmed.is_empty() {
+        trimmed.to_string()
+    } else {
+        default_custom_label(Path::new(&custom.path))
+    }
+}
+
+fn resolve_custom_entry(custom: &CustomBrowser, home: Option<&Path>) -> Option<(PathBuf, PathBuf)> {
+    let normalized = normalize_custom_path(&custom.path, home).ok()?;
+    let hosts_dir = resolve_hosts_dir(&normalized, custom.family);
+    Some((normalized, hosts_dir))
+}
+
+fn custom_manifest_file(hosts_dir: &Path, host: &NativeHost) -> PathBuf {
+    hosts_dir.join(format!("{}.json", host.name))
+}
+
+fn write_manifest_file(path: &Path, manifest: &str) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Never write through an existing symlink (for example a temporary link to
+    // another browser's manifest): replace it with a regular file owned here.
+    if path
+        .symlink_metadata()
+        .is_ok_and(|meta| meta.file_type().is_symlink())
+    {
+        remove_file(path)?;
+    }
+    std::fs::write(path, manifest)
+}
+
+/// Register the app's manifests at every configured custom browser path.
+pub fn install_custom(customs: &[CustomBrowser], compat: bool) {
+    let hosts = [(&ROWEL, true), (&KEEPASSXC, compat)];
+    let home = dirs::home_dir();
+    log_custom_failures(&install_custom_in(
+        customs,
+        home.as_deref(),
+        host_path().as_deref(),
+        &hosts,
+    ));
+}
+
+/// Register each of `hosts` that is wanted at every custom browser path whose
+/// directory exists, naming `exe`, and take back one of ours that is not
+/// wanted. A place another host holds is left alone.
+pub fn install_custom_in(
+    customs: &[CustomBrowser],
+    home: Option<&Path>,
+    exe: Option<&Path>,
+    hosts: &[(&'static NativeHost, bool)],
+) -> Vec<CustomOutcome> {
+    let Some(exe) = exe else {
+        return Vec::new();
+    };
+    let mut outcomes = Vec::new();
+    for custom in customs {
+        let Some((path, hosts_dir)) = resolve_custom_entry(custom, home) else {
+            continue;
+        };
+        let detected = custom_detected(&path);
+        let label = display_label(custom);
+        for &(host, wanted) in hosts {
+            let file = custom_manifest_file(&hosts_dir, host);
+            let existing = std::fs::read_to_string(&file)
+                .ok()
+                .map(|text| classify(host, &text, exe));
+            let (change, result) = match existing {
+                Some(Found::Foreign) if wanted && detected => (Change::LeftAlone, Ok(())),
+                Some(Found::Foreign) => continue,
+                _ if wanted && detected => (
+                    Change::Written,
+                    write_manifest_file(&file, &manifest(host, custom.family, exe)),
+                ),
+                Some(_) if !wanted => (Change::Removed, remove_file(&file)),
+                _ => continue,
+            };
+            outcomes.push(CustomOutcome {
+                path: custom.path.clone(),
+                label: label.clone(),
+                host: host.name,
+                change: result.map_or_else(Change::Failed, |()| change),
+            });
+        }
+    }
+    outcomes
+}
+
+/// Take back the app's manifests from every custom browser path in `customs`.
+/// Another host's manifest stays.
+pub fn remove_custom(customs: &[CustomBrowser]) {
+    let hosts = [&ROWEL, &KEEPASSXC];
+    let home = dirs::home_dir();
+    log_custom_failures(&remove_custom_in(
+        customs,
+        home.as_deref(),
+        host_path().as_deref(),
+        &hosts,
+    ));
+}
+
+/// Take back every manifest of `hosts`' from every custom browser path in
+/// `customs`, whether or not its directory is still there. Another host's
+/// stays.
+pub fn remove_custom_in(
+    customs: &[CustomBrowser],
+    home: Option<&Path>,
+    exe: Option<&Path>,
+    hosts: &[&'static NativeHost],
+) -> Vec<CustomOutcome> {
+    let Some(exe) = exe else {
+        return Vec::new();
+    };
+    let mut outcomes = Vec::new();
+    for custom in customs {
+        let Some((_path, hosts_dir)) = resolve_custom_entry(custom, home) else {
+            continue;
+        };
+        let label = display_label(custom);
+        for &host in hosts {
+            let file = custom_manifest_file(&hosts_dir, host);
+            let existing = std::fs::read_to_string(&file)
+                .ok()
+                .map(|text| classify(host, &text, exe));
+            let change = match existing {
+                Some(Found::Foreign) | None => continue,
+                Some(_) => remove_file(&file).map_or_else(Change::Failed, |()| Change::Removed),
+            };
+            outcomes.push(CustomOutcome {
+                path: custom.path.clone(),
+                label: label.clone(),
+                host: host.name,
+                change,
+            });
+        }
+    }
+    outcomes
+}
+
+fn log_custom_failures(outcomes: &[CustomOutcome]) {
+    for outcome in outcomes {
+        if let Change::Failed(e) = &outcome.change {
+            log::warn!(
+                "browser host: could not update {} for custom browser {} ({}): {e}",
+                outcome.host,
+                outcome.label,
+                outcome.path
+            );
+        }
+    }
+}
+
+pub fn custom_status(customs: &[CustomBrowser], compat: bool) -> Vec<CustomStatus> {
+    let home = dirs::home_dir();
+    custom_status_in(customs, home.as_deref(), host_path().as_deref(), compat)
+}
+
+pub fn custom_status_in(
+    customs: &[CustomBrowser],
+    home: Option<&Path>,
+    exe: Option<&Path>,
+    compat: bool,
+) -> Vec<CustomStatus> {
+    customs
+        .iter()
+        .map(|custom| {
+            let label = display_label(custom);
+            let Some((path, hosts_dir)) = resolve_custom_entry(custom, home) else {
+                return CustomStatus {
+                    path: custom.path.clone(),
+                    hosts_dir: custom.path.clone(),
+                    label,
+                    family: custom.family,
+                    detected: false,
+                    installed: false,
+                    conflict: false,
+                    host_conflict: false,
+                };
+            };
+            let detected = custom_detected(&path);
+            let rowel_found = exe.and_then(|exe| {
+                std::fs::read_to_string(custom_manifest_file(&hosts_dir, &ROWEL))
+                    .ok()
+                    .map(|text| classify(&ROWEL, &text, exe))
+            });
+            let keepassxc_found = exe.and_then(|exe| {
+                std::fs::read_to_string(custom_manifest_file(&hosts_dir, &KEEPASSXC))
+                    .ok()
+                    .map(|text| classify(&KEEPASSXC, &text, exe))
+            });
+            CustomStatus {
+                path: custom.path.clone(),
+                hosts_dir: hosts_dir.to_string_lossy().into_owned(),
+                label,
+                family: custom.family,
+                detected,
+                installed: rowel_found == Some(Found::Current),
+                conflict: compat && keepassxc_found == Some(Found::Foreign),
+                host_conflict: rowel_found == Some(Found::Foreign),
+            }
+        })
+        .collect()
+}
+
 fn remove_file(path: &Path) -> io::Result<()> {
     match std::fs::remove_file(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -514,10 +895,7 @@ mod platform {
         let Some(path) = manifest_path(host, browser) else {
             return Ok(());
         };
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(path, manifest)
+        super::write_manifest_file(&path, manifest)
     }
 
     pub fn remove(_root: &Path, host: &NativeHost, browser: &Browser) -> std::io::Result<()> {

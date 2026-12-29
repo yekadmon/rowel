@@ -15,7 +15,7 @@ use rowel_broker::actions::ClientAccess;
 use rowel_broker::hub::Hub;
 use rowel_broker::server::{bind, serve_stream, Lock};
 
-use self::lifecycle::{Runtime, Socket};
+use self::lifecycle::{Registration, Runtime, Socket};
 use super::AppHost;
 use crate::state::AppState;
 use crate::{settings, storage};
@@ -41,13 +41,44 @@ pub fn reconcile(app: &AppHandle) {
         return;
     };
 
+    let custom = browser.custom_manifests();
     let applied = runtime.apply(
         access,
         browser.ssh_agent.enabled,
-        browser.keepassxc_compat,
-        |registration| match registration {
-            Some(compat) => super::register_host(&root, compat),
-            None => super::unregister_host(&root),
+        Registration {
+            compat: browser.keepassxc_compat,
+            custom: custom.clone(),
+        },
+        |previous, next| match next {
+            Some(next) => {
+                if let Some(prev) = previous {
+                    let removed: Vec<_> = prev
+                        .custom
+                        .iter()
+                        .filter(|entry| {
+                            !next.custom.iter().any(|current| {
+                                current.path == entry.path && current.family == entry.family
+                            })
+                        })
+                        .cloned()
+                        .collect();
+                    super::unregister_custom(&removed);
+                }
+                super::register_host(&root, next.compat, &next.custom);
+            }
+            None => {
+                let mut all_custom = custom.clone();
+                if let Some(prev) = previous {
+                    for entry in &prev.custom {
+                        if !all_custom.iter().any(|existing| {
+                            existing.path == entry.path && existing.family == entry.family
+                        }) {
+                            all_custom.push(entry.clone());
+                        }
+                    }
+                }
+                super::unregister_host(&root, &all_custom);
+            }
         },
         || Lock::take(&root).map_err(io::Error::other),
         |socket| match socket {

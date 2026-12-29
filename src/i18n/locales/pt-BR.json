@@ -1369,5 +1369,18 @@
   "The host's key is {{fingerprint}}. A rule is kept for that key, whatever name the host goes by.": "A chave do host é {{fingerprint}}. Uma regra vale para essa chave, seja qual for o nome do host.",
   "{{appName}} offers the Ed25519 and ECDSA keys in the open lockbox. RSA keys are not offered, and no key is offered while {{appName}} is locked.": "O {{appName}} oferece as chaves Ed25519 e ECDSA do compartimento aberto. Chaves RSA não são oferecidas, e nenhuma chave é oferecida enquanto o {{appName}} está bloqueado.",
   "Default unlock method": "Método de desbloqueio padrão",
-  "Which prompt Rowel shows first when PIN unlock is available": "Qual campo o {{appName}} mostra primeiro quando o desbloqueio por PIN está disponível"
+  "Which prompt Rowel shows first when PIN unlock is available": "Qual campo o {{appName}} mostra primeiro quando o desbloqueio por PIN está disponível",
+  "Custom browser paths": "Caminhos personalizados de navegador",
+  "Register {{appName}} with browsers using custom profile or NativeMessagingHosts folders.": "Registre o {{appName}} em navegadores que usam pastas personalizadas de perfil ou NativeMessagingHosts.",
+  "Add path": "Adicionar caminho",
+  "Profile or manifest folder": "Pasta de perfil ou manifesto",
+  "Browse…": "Procurar…",
+  "Accepts a browser profile directory or its NativeMessagingHosts folder.": "Aceita um diretório de perfil do navegador ou sua pasta NativeMessagingHosts.",
+  "Label (optional)": "Rótulo (opcional)",
+  "Derived from folder name": "Derivado do nome da pasta",
+  "Browser family": "Família do navegador",
+  "Another host is registered here": "Outro host está registrado aqui",
+  "KeePassXC-Browser here connects to KeePassXC": "O KeePassXC-Browser aqui se conecta ao KeePassXC",
+  "Added {{label}}": "{{label}} adicionado",
+  "Removed {{label}}": "{{label}} removido"
 }

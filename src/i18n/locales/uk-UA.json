@@ -1405,5 +1405,18 @@
   "The host's key is {{fingerprint}}. A rule is kept for that key, whatever name the host goes by.": "Ключ хоста: {{fingerprint}}. Правило діє для цього ключа, хоч би під яким іменем був хост.",
   "{{appName}} offers the Ed25519 and ECDSA keys in the open lockbox. RSA keys are not offered, and no key is offered while {{appName}} is locked.": "{{appName}} пропонує ключі Ed25519 та ECDSA з відкритої комірки. Ключі RSA не пропонуються, і поки {{appName}} заблоковано, не пропонується жоден ключ.",
   "Default unlock method": "Спосіб розблокування за замовчуванням",
-  "Which prompt Rowel shows first when PIN unlock is available": "Який спосіб {{appName}} пропонує першим, коли доступне розблокування за PIN-кодом"
+  "Which prompt Rowel shows first when PIN unlock is available": "Який спосіб {{appName}} пропонує першим, коли доступне розблокування за PIN-кодом",
+  "Custom browser paths": "Користувацькі шляхи браузерів",
+  "Register {{appName}} with browsers using custom profile or NativeMessagingHosts folders.": "Реєструвати {{appName}} у браузерах із нестандартними теками профілю або NativeMessagingHosts.",
+  "Add path": "Додати шлях",
+  "Profile or manifest folder": "Тека профілю або маніфестів",
+  "Browse…": "Огляд…",
+  "Accepts a browser profile directory or its NativeMessagingHosts folder.": "Підходить тека профілю браузера або її тека NativeMessagingHosts.",
+  "Label (optional)": "Назва (необовʼязково)",
+  "Derived from folder name": "З назви теки",
+  "Browser family": "Сімейство браузера",
+  "Another host is registered here": "Тут зареєстровано інший хост",
+  "KeePassXC-Browser here connects to KeePassXC": "KeePassXC-Browser тут підключається до KeePassXC",
+  "Added {{label}}": "Додано {{label}}",
+  "Removed {{label}}": "Видалено {{label}}"
 }

@@ -73,22 +73,34 @@ use rowel_broker::agents::host::busy_reply;
 
 // --- the browsers' manifests --------------------------------------------------------
 
-/// Register the host with this machine's browsers (`manifest::install`) — but
+/// Register the host with this machine's browsers (`manifest::install`) and
+/// any user-configured custom browser paths (`manifest::install_custom`) — but
 /// not from an e2e run, a debug build over a throwaway data directory, whose
 /// manifest would take the browsers' registration over from the Rowel
 /// installed on the machine running the suite. Nor from a portable copy: the
 /// registration is a registry key on Windows, naming an executable that is
 /// gone with the drive it came on.
-pub fn register_host(root: &Path, compat: bool) {
+pub fn register_host(root: &Path, compat: bool, custom: &[manifest::CustomBrowser]) {
     if registers() {
         manifest::install(root, compat);
+        manifest::install_custom(custom, compat);
     }
 }
 
-/// Take the registration back (`manifest::remove`), with the same exceptions.
-pub fn unregister_host(root: &Path) {
+/// Take the registration back (`manifest::remove` and
+/// `manifest::remove_custom`), with the same exceptions.
+pub fn unregister_host(root: &Path, custom: &[manifest::CustomBrowser]) {
     if registers() {
         manifest::remove(root);
+        manifest::remove_custom(custom);
+    }
+}
+
+/// Take back Rowel's manifests from specific removed custom browser paths,
+/// leaving another host's manifests alone.
+pub fn unregister_custom(custom: &[manifest::CustomBrowser]) {
+    if registers() && !custom.is_empty() {
+        manifest::remove_custom(custom);
     }
 }
 

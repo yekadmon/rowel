@@ -18,6 +18,7 @@ const status = (overrides: Partial<BrowserStatus> = {}): BrowserStatus => ({
   agents: { enabled: false, defaultStandingDays: 7 },
   sshAgent: { enabled: false, socket: SOCKET },
   browsers: [],
+  customBrowsers: [],
   clients: [
     {
       name: 'Work Chrome',

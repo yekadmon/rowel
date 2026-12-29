@@ -102,6 +102,49 @@ pub struct SshAgentSettings {
     pub enabled: bool,
 }
 
+/// Which native messaging manifest format a custom browser path expects.
+/// Spelled out here because `rowel-broker` is desktop-only and settings load
+/// on every platform.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum BrowserFamily {
+    #[default]
+    Chromium,
+    Firefox,
+}
+
+/// A user-configured browser profile or `NativeMessagingHosts` directory.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomBrowserSetting {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    #[serde(default)]
+    pub family: BrowserFamily,
+}
+
+#[cfg(desktop)]
+impl From<BrowserFamily> for rowel_broker::manifest::Family {
+    fn from(family: BrowserFamily) -> Self {
+        match family {
+            BrowserFamily::Chromium => Self::Chromium,
+            BrowserFamily::Firefox => Self::Firefox,
+        }
+    }
+}
+
+#[cfg(desktop)]
+impl From<&CustomBrowserSetting> for rowel_broker::manifest::CustomBrowser {
+    fn from(entry: &CustomBrowserSetting) -> Self {
+        Self {
+            path: entry.path.clone(),
+            label: entry.label.clone(),
+            family: entry.family.into(),
+        }
+    }
+}
+
 /// The browser and agent switches share a settings group, not a permission.
 /// `enabled` allows extensions and writes the native messaging manifests
 /// a browser finds the app by. Which extensions may talk to it is
@@ -117,6 +160,7 @@ pub struct SshAgentSettings {
 pub struct BrowserSettings {
     pub enabled: bool,
     pub keepassxc_compat: bool,
+    pub custom_browsers: Vec<CustomBrowserSetting>,
     pub agents: AgentsSettings,
     pub ssh_agent: SshAgentSettings,
 }
@@ -129,6 +173,10 @@ impl BrowserSettings {
             agents: self.agents.enabled,
         }
     }
+
+    pub fn custom_manifests(&self) -> Vec<rowel_broker::manifest::CustomBrowser> {
+        self.custom_browsers.iter().map(Into::into).collect()
+    }
 }
 
 impl Default for BrowserSettings {
@@ -136,6 +184,7 @@ impl Default for BrowserSettings {
         Self {
             enabled: false,
             keepassxc_compat: true,
+            custom_browsers: Vec::new(),
             agents: AgentsSettings::default(),
             ssh_agent: SshAgentSettings::default(),
         }
@@ -587,6 +636,41 @@ mod tests {
 
         let json = serde_json::to_string(&Settings::default()).unwrap();
         assert!(json.contains("\"keepassxcCompat\":true"));
+    }
+
+    // A file from before custom browser paths existed reads the list as empty,
+    // and hand-edited entries without label or family default to Chromium.
+    #[test]
+    fn custom_browser_paths_round_trip_and_default_cleanly() {
+        let older: Settings = serde_json::from_str(r#"{"browser":{"enabled":true}}"#).unwrap();
+        assert!(older.browser.custom_browsers.is_empty());
+
+        let hand_edited: Settings = serde_json::from_str(
+            r#"{"browser":{"enabled":true,"customBrowsers":[{"path":"/home/me/.local/share/ardia-uspro/Chromium"},{"path":"/home/me/.librewolf","label":"LibreWolf","family":"firefox"}]}}"#,
+        )
+        .unwrap();
+        assert_eq!(hand_edited.browser.custom_browsers.len(), 2);
+        assert_eq!(
+            hand_edited.browser.custom_browsers[0],
+            CustomBrowserSetting {
+                path: "/home/me/.local/share/ardia-uspro/Chromium".into(),
+                label: String::new(),
+                family: BrowserFamily::Chromium,
+            }
+        );
+        assert_eq!(
+            hand_edited.browser.custom_browsers[1],
+            CustomBrowserSetting {
+                path: "/home/me/.librewolf".into(),
+                label: "LibreWolf".into(),
+                family: BrowserFamily::Firefox,
+            }
+        );
+        let json = serde_json::to_string(&hand_edited).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Settings>(&json).unwrap(),
+            hand_edited
+        );
     }
 
     // A file from before agents existed reads them as off, with the dialog's

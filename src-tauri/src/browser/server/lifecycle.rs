@@ -3,7 +3,16 @@
 use std::io;
 
 use rowel_broker::actions::ClientAccess;
+use rowel_broker::manifest::CustomBrowser;
 use rowel_broker::server::Lock;
+
+/// The browser manifest state that was last applied: KeePassXC compatibility
+/// plus the configured custom browser paths.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Registration {
+    pub compat: bool,
+    pub custom: Vec<CustomBrowser>,
+}
 
 /// One of the process's two sockets: the shared one the CLI, agents and
 /// extension proxies connect to, or the SSH agent's.
@@ -21,8 +30,8 @@ pub(super) struct Runtime {
     lock: Option<Lock>,
     shared: bool,
     ssh: bool,
-    // None until manifests have been requested, then the KeePassXC choice.
-    registration: Option<bool>,
+    // None until manifests have been requested, then the applied registration.
+    registration: Option<Registration>,
     #[cfg(target_os = "macos")]
     pub(super) safari_started: bool,
 }
@@ -43,16 +52,16 @@ impl Runtime {
         &mut self,
         access: ClientAccess,
         ssh: bool,
-        compat: bool,
-        register: impl FnOnce(Option<bool>),
+        desired: Registration,
+        register: impl FnOnce(Option<&Registration>, Option<&Registration>),
         lock: impl FnOnce() -> io::Result<Lock>,
         mut listen: impl FnMut(Socket) -> io::Result<()>,
     ) -> io::Result<()> {
         // Repair manifests on launch when enabled; never install them for an
         // agent, nor change them as a side effect of an agent preference.
-        let registration = access.extensions.then_some(compat);
+        let registration = access.extensions.then_some(desired);
         if self.registration != registration {
-            register(registration);
+            register(self.registration.as_ref(), registration.as_ref());
             self.registration = registration;
         }
         let shared = access.listening() && !self.shared;
@@ -82,7 +91,8 @@ impl Runtime {
 
 #[cfg(test)]
 mod tests {
-    use super::{io, ClientAccess, Lock, Runtime, Socket};
+    use super::{io, ClientAccess, CustomBrowser, Lock, Registration, Runtime, Socket};
+    use rowel_broker::manifest::Family;
 
     #[test]
     fn one_listener_across_switches_and_only_autofill_writes_manifests() {
@@ -107,8 +117,13 @@ mod tests {
                     .apply(
                         ClientAccess { extensions, agents },
                         false,
-                        compat,
-                        |registration| registrations.push(registration),
+                        Registration {
+                            compat,
+                            custom: Vec::new(),
+                        },
+                        |_prev, registration| {
+                            registrations.push(registration.map(|r| r.compat));
+                        },
                         || {
                             locks += 1;
                             Lock::take(root.path()).map_err(io::Error::other)
@@ -124,11 +139,144 @@ mod tests {
                 if extensions || agents {
                     assert!(runtime.lock.is_some());
                 }
-                assert_eq!(runtime.registration, extensions.then_some(compat));
+                assert_eq!(
+                    runtime.registration,
+                    extensions.then_some(Registration {
+                        compat,
+                        custom: Vec::new()
+                    })
+                );
             }
             assert_eq!(started, [Socket::Shared]);
             assert_eq!(registrations, [Some(true), Some(false), None]);
         }
+    }
+
+    #[test]
+    fn custom_browser_changes_trigger_registration_only_while_autofill_is_on() {
+        let root = tempfile::tempdir().unwrap();
+        let mut runtime = Runtime::new();
+        let mut changes = Vec::new();
+        let ardia = CustomBrowser {
+            path: "/home/me/.local/share/ardia-uspro/Chromium".into(),
+            label: "Ardia".into(),
+            family: Family::Chromium,
+        };
+        let firefox = CustomBrowser {
+            path: "/home/me/.librewolf".into(),
+            label: String::new(),
+            family: Family::Firefox,
+        };
+        let lock = || Lock::take(root.path()).map_err(io::Error::other);
+
+        // Adding while autofill is off does not touch manifests.
+        runtime
+            .apply(
+                ClientAccess {
+                    extensions: false,
+                    agents: false,
+                },
+                false,
+                Registration {
+                    compat: true,
+                    custom: vec![ardia.clone()],
+                },
+                |_prev, _next| panic!("must not register while autofill is off"),
+                lock,
+                |_| Ok(()),
+            )
+            .unwrap();
+
+        // Turning autofill on registers with [ardia].
+        for custom in [
+            vec![ardia.clone()],
+            vec![ardia.clone(), firefox.clone()],
+            vec![firefox.clone()],
+        ] {
+            runtime
+                .apply(
+                    ClientAccess {
+                        extensions: true,
+                        agents: false,
+                    },
+                    false,
+                    Registration {
+                        compat: true,
+                        custom,
+                    },
+                    |prev, next| {
+                        changes.push((
+                            prev.map(|r| r.custom.clone()),
+                            next.map(|r| r.custom.clone()),
+                        ));
+                    },
+                    lock,
+                    |_| Ok(()),
+                )
+                .unwrap();
+        }
+        // Unchanged custom list with agents toggled does not re-register.
+        runtime
+            .apply(
+                ClientAccess {
+                    extensions: true,
+                    agents: true,
+                },
+                false,
+                Registration {
+                    compat: true,
+                    custom: vec![firefox.clone()],
+                },
+                |_, _| panic!("unchanged registration must not re-run"),
+                lock,
+                |_| Ok(()),
+            )
+            .unwrap();
+        // Turning autofill off hands previous custom list to unregister.
+        runtime
+            .apply(
+                ClientAccess {
+                    extensions: false,
+                    agents: false,
+                },
+                false,
+                Registration {
+                    compat: true,
+                    custom: vec![firefox.clone()],
+                },
+                |prev, next| {
+                    changes.push((
+                        prev.map(|r| r.custom.clone()),
+                        next.map(|r| r.custom.clone()),
+                    ));
+                },
+                lock,
+                |_| Ok(()),
+            )
+            .unwrap();
+
+        assert_eq!(
+            changes,
+            vec![
+                (None, Some(vec![ardia.clone()])),
+                (
+                    Some(vec![ardia.clone()]),
+                    Some(vec![ardia, firefox.clone()])
+                ),
+                (
+                    Some(vec![
+                        CustomBrowser {
+                            path: "/home/me/.local/share/ardia-uspro/Chromium".into(),
+                            label: "Ardia".into(),
+                            family: Family::Chromium,
+                        },
+                        firefox.clone()
+                    ]),
+                    Some(vec![firefox.clone()])
+                ),
+                (Some(vec![firefox]), None),
+            ]
+        );
     }
 
     // The SSH agent's socket is its own: bound when its switch is first on,
@@ -156,8 +304,11 @@ mod tests {
                     .apply(
                         access,
                         ssh,
-                        true,
-                        |_| panic!("neither agents nor SSH touch the manifests"),
+                        Registration {
+                            compat: true,
+                            custom: Vec::new(),
+                        },
+                        |_, _| panic!("neither agents nor SSH touch the manifests"),
                         || {
                             locks += 1;
                             Lock::take(root.path()).map_err(io::Error::other)
@@ -183,15 +334,21 @@ mod tests {
             extensions: false,
             agents: true,
         };
-        let no_registration = |_| panic!("agents alone must not touch the manifests");
+        let no_registration = |_: Option<&Registration>, _: Option<&Registration>| {
+            panic!("agents alone must not touch the manifests")
+        };
         let lock = || Lock::take(root.path()).map_err(io::Error::other);
+        let empty = || Registration {
+            compat: true,
+            custom: Vec::new(),
+        };
         // A lock another broker holds, then a socket that will not bind:
         // neither counts as started, and the SSH socket is tried all the same.
         assert!(runtime
             .apply(
                 agents,
                 true,
-                true,
+                empty(),
                 no_registration,
                 || Err(io::Error::other("busy")),
                 |_| panic!("nothing binds without the lock"),
@@ -200,7 +357,7 @@ mod tests {
         assert!(runtime.lock.is_none());
         let mut tried = Vec::new();
         assert!(runtime
-            .apply(agents, true, true, no_registration, lock, |socket| {
+            .apply(agents, true, empty(), no_registration, lock, |socket| {
                 tried.push(socket);
                 match socket {
                     Socket::Shared => Err(io::Error::other("in use")),
@@ -215,7 +372,7 @@ mod tests {
             .apply(
                 agents,
                 true,
-                true,
+                empty(),
                 no_registration,
                 || panic!("the lock is held already"),
                 |socket| {

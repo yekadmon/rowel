@@ -474,6 +474,12 @@ pub fn run() {
             #[cfg(desktop)]
             commands::browser::browser_set_keepassxc_compat,
             #[cfg(desktop)]
+            commands::browser::browser_add_custom_browser,
+            #[cfg(desktop)]
+            commands::browser::browser_remove_custom_browser,
+            #[cfg(desktop)]
+            commands::browser::browser_pick_custom_browser_folder,
+            #[cfg(desktop)]
             commands::browser::browser_respond,
             #[cfg(desktop)]
             commands::browser::browser_passkey_respond,

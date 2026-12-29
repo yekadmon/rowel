@@ -151,6 +151,7 @@ const BROWSER_OFF: BrowserStatus = {
   browsers: [
     { id: 'chrome', label: 'Google Chrome', detected: true, installed: false, conflict: false }
   ],
+  customBrowsers: [],
   clients: []
 }
 
@@ -405,6 +406,9 @@ const DEFAULTS: Record<string, Handler> = {
     ...BROWSER_OFF,
     keepassxcCompat: enabled as boolean
   }),
+  browser_add_custom_browser: () => BROWSER_OFF,
+  browser_remove_custom_browser: () => BROWSER_OFF,
+  browser_pick_custom_browser_folder: () => null,
   browser_respond: () => undefined,
   browser_passkey_respond: () => undefined,
   browser_unlock_finished: () => undefined,

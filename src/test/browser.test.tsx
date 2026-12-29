@@ -30,6 +30,7 @@ const status = (overrides: Partial<BrowserStatus> = {}): BrowserStatus => ({
     { id: 'edge', label: 'Microsoft Edge', detected: true, installed: false, conflict: true },
     { id: 'firefox', label: 'Firefox', detected: false, installed: false, conflict: false }
   ],
+  customBrowsers: [],
   clients: [],
   ...overrides
 })
@@ -246,6 +247,123 @@ describe('Settings › Browser extension', () => {
     await act(async () => settle(status({ clients: [] })))
     expect(calls('browser_status')).toHaveLength(2)
     expect(await screen.findByTestId('settings-browser-client')).toHaveTextContent('Home Firefox')
+  })
+
+  it('lists custom browser paths with status badges and supports adding and removing them', async () => {
+    const ardia = {
+      path: '/home/me/.local/share/ardia-uspro/Chromium',
+      hostsDir: '/home/me/.local/share/ardia-uspro/Chromium/NativeMessagingHosts',
+      label: 'ardia-uspro · Chromium',
+      family: 'chromium' as const,
+      detected: true,
+      installed: true,
+      conflict: false,
+      hostConflict: false
+    }
+    const librewolf = {
+      path: '/home/me/.librewolf',
+      hostsDir: '/home/me/.librewolf/native-messaging-hosts',
+      label: 'LibreWolf',
+      family: 'firefox' as const,
+      detected: true,
+      installed: false,
+      conflict: false,
+      hostConflict: true
+    }
+    mockCommand('browser_status', () =>
+      status({
+        enabled: true,
+        customBrowsers: [ardia]
+      })
+    )
+    mockCommand('browser_add_custom_browser', () =>
+      status({
+        enabled: true,
+        customBrowsers: [ardia, librewolf]
+      })
+    )
+    mockCommand('browser_remove_custom_browser', () =>
+      status({
+        enabled: true,
+        customBrowsers: [librewolf]
+      })
+    )
+
+    await openSection()
+
+    const firstRow = screen.getByTestId('settings-custom-browser')
+    expect(within(firstRow).getByTestId('settings-custom-browser-label')).toHaveTextContent(
+      'ardia-uspro · Chromium'
+    )
+    expect(within(firstRow).getByTestId('settings-custom-browser-family')).toHaveTextContent(
+      'Chromium'
+    )
+    expect(within(firstRow).getByTestId('settings-custom-browser-status')).toHaveTextContent(
+      'Ready'
+    )
+    expect(within(firstRow).getByTestId('settings-custom-browser-path')).toHaveTextContent(
+      ardia.path
+    )
+
+    // Open add form, enter a Firefox path with a custom label, and submit.
+    await userEvent.click(screen.getByTestId('settings-custom-browser-add-toggle'))
+    await userEvent.type(
+      screen.getByTestId('settings-custom-browser-path-input'),
+      '/home/me/.librewolf'
+    )
+    await userEvent.type(screen.getByTestId('settings-custom-browser-label-input'), 'LibreWolf')
+    await userEvent.click(screen.getByTestId('settings-custom-browser-family-firefox'))
+    await userEvent.click(screen.getByTestId('settings-custom-browser-submit'))
+
+    expect(calls('browser_add_custom_browser')).toEqual([
+      { path: '/home/me/.librewolf', label: 'LibreWolf', family: 'firefox' }
+    ])
+    expect(screen.getByTestId('settings-custom-browser-feedback')).toHaveTextContent(
+      'Added LibreWolf'
+    )
+
+    const rows = screen.getAllByTestId('settings-custom-browser')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[1]).getByTestId('settings-custom-browser-family')).toHaveTextContent(
+      'Firefox'
+    )
+    expect(within(rows[1]).getByTestId('settings-custom-browser-status')).toHaveTextContent(
+      'Another host is registered here'
+    )
+
+    // Remove the first entry.
+    await userEvent.click(within(rows[0]).getByTestId('settings-custom-browser-remove'))
+    expect(calls('browser_remove_custom_browser')).toEqual([{ path: ardia.path }])
+    expect(screen.getAllByTestId('settings-custom-browser')).toHaveLength(1)
+    expect(screen.getByTestId('settings-custom-browser-feedback')).toHaveTextContent(
+      'Removed ardia-uspro · Chromium'
+    )
+  })
+
+  it('fills the custom path input from the native folder picker and surfaces errors inline', async () => {
+    mockCommand('browser_status', () => status({ enabled: true }))
+    mockCommand(
+      'browser_pick_custom_browser_folder',
+      () => '/home/me/.config/google-chrome-main'
+    )
+    mockCommand('browser_add_custom_browser', () =>
+      Promise.reject({ kind: 'other', message: 'This browser path is already added.' })
+    )
+
+    await openSection()
+    await userEvent.click(screen.getByTestId('settings-custom-browser-add-toggle'))
+    await userEvent.click(screen.getByTestId('settings-custom-browser-browse'))
+
+    expect(screen.getByTestId('settings-custom-browser-path-input')).toHaveValue(
+      '/home/me/.config/google-chrome-main'
+    )
+
+    await userEvent.click(screen.getByTestId('settings-custom-browser-submit'))
+    expect(screen.getByTestId('settings-custom-browser-error')).toHaveTextContent(
+      'This browser path is already added.'
+    )
+    // Form stays open so the user can fix or cancel.
+    expect(screen.getByTestId('settings-custom-browser-path-input')).toBeInTheDocument()
   })
 })
 

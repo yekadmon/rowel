@@ -1333,5 +1333,18 @@
   "The host's key is {{fingerprint}}. A rule is kept for that key, whatever name the host goes by.": "Värdens nyckel är {{fingerprint}}. En regel gäller för den nyckeln, oavsett vilket namn värden har.",
   "{{appName}} offers the Ed25519 and ECDSA keys in the open lockbox. RSA keys are not offered, and no key is offered while {{appName}} is locked.": "{{appName}} erbjuder Ed25519- och ECDSA-nycklarna i det öppna bankfacket. RSA-nycklar erbjuds inte, och ingen nyckel erbjuds medan {{appName}} är låst.",
   "Default unlock method": "Standardmetod för upplåsning",
-  "Which prompt Rowel shows first when PIN unlock is available": "Vilket fält {{appName}} visar först när upplåsning med PIN-kod är tillgänglig"
+  "Which prompt Rowel shows first when PIN unlock is available": "Vilket fält {{appName}} visar först när upplåsning med PIN-kod är tillgänglig",
+  "Custom browser paths": "Anpassade webbläsarsökvägar",
+  "Register {{appName}} with browsers using custom profile or NativeMessagingHosts folders.": "Registrera {{appName}} med webbläsare som använder anpassade profil- eller NativeMessagingHosts-mappar.",
+  "Add path": "Lägg till sökväg",
+  "Profile or manifest folder": "Profil- eller manifestmapp",
+  "Browse…": "Bläddra…",
+  "Accepts a browser profile directory or its NativeMessagingHosts folder.": "Accepterar en webbläsarprofilmapp eller dess NativeMessagingHosts-mapp.",
+  "Label (optional)": "Etikett (valfritt)",
+  "Derived from folder name": "Härleds från mappnamnet",
+  "Browser family": "Webbläsarfamilj",
+  "Another host is registered here": "En annan värd är registrerad här",
+  "KeePassXC-Browser here connects to KeePassXC": "KeePassXC-Browser ansluter här till KeePassXC",
+  "Added {{label}}": "Lade till {{label}}",
+  "Removed {{label}}": "Tog bort {{label}}"
 }

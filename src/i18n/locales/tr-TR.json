@@ -1333,5 +1333,18 @@
   "The host's key is {{fingerprint}}. A rule is kept for that key, whatever name the host goes by.": "Ana makinenin anahtarı {{fingerprint}}. Kural, ana makinenin adı ne olursa olsun bu anahtar için geçerlidir.",
   "{{appName}} offers the Ed25519 and ECDSA keys in the open lockbox. RSA keys are not offered, and no key is offered while {{appName}} is locked.": "{{appName}}, açık kilitli kutudaki Ed25519 ve ECDSA anahtarlarını sunar. RSA anahtarları sunulmaz ve {{appName}} kilitliyken hiçbir anahtar sunulmaz.",
   "Default unlock method": "Varsayılan kilit açma yöntemi",
-  "Which prompt Rowel shows first when PIN unlock is available": "PIN ile kilit açma kullanılabilir olduğunda {{appName}}’in önce göstereceği istem"
+  "Which prompt Rowel shows first when PIN unlock is available": "PIN ile kilit açma kullanılabilir olduğunda {{appName}}’in önce göstereceği istem",
+  "Custom browser paths": "Özel tarayıcı yolları",
+  "Register {{appName}} with browsers using custom profile or NativeMessagingHosts folders.": "{{appName}} uygulamasını özel profil veya NativeMessagingHosts klasörleri kullanan tarayıcılara kaydedin.",
+  "Add path": "Yol ekle",
+  "Profile or manifest folder": "Profil veya bildirim klasörü",
+  "Browse…": "Göz at…",
+  "Accepts a browser profile directory or its NativeMessagingHosts folder.": "Bir tarayıcı profil dizini veya bunun NativeMessagingHosts klasörü kabul edilir.",
+  "Label (optional)": "Etiket (isteğe bağlı)",
+  "Derived from folder name": "Klasör adından türetilir",
+  "Browser family": "Tarayıcı ailesi",
+  "Another host is registered here": "Burada başka bir ana bilgisayar kayıtlı",
+  "KeePassXC-Browser here connects to KeePassXC": "KeePassXC-Browser burada KeePassXC uygulamasına bağlanır",
+  "Added {{label}}": "{{label}} eklendi",
+  "Removed {{label}}": "{{label}} kaldırıldı"
 }

@@ -1,5 +1,21 @@
 import { call } from './client'
 
+/** Which native messaging manifest format a custom browser path expects. */
+export type BrowserFamily = 'chromium' | 'firefox'
+
+/** One user-configured browser profile or native messaging hosts directory. */
+export interface CustomBrowserStatus {
+  path: string
+  hostsDir: string
+  label: string
+  family: BrowserFamily
+  detected: boolean
+  installed: boolean
+  conflict: boolean
+  /** Another host (such as `rowel serve`) holds Rowel's own host name here. */
+  hostConflict: boolean
+}
+
 /**
  * The browser extension host (desktop only): Rowel speaks the KeePassXC-Browser
  * protocol, so its own extension, and the stock KeePassXC one, fill logins from
@@ -32,6 +48,8 @@ export interface BrowserStatus {
     installed: boolean
     conflict: boolean
   }[]
+  /** User-configured custom browser profile or NativeMessagingHosts directories. */
+  customBrowsers: CustomBrowserStatus[]
   /**
    * The clients let into the open vault — browser extensions and agents — by
    * the name they were given. Each vault keeps its own list.
@@ -88,6 +106,26 @@ export const browserSetEnabled = (enabled: boolean): Promise<BrowserStatus> =>
 
 export const browserSetKeepassxcCompat = (enabled: boolean): Promise<BrowserStatus> =>
   call('browser_set_keepassxc_compat', { enabled })
+
+/** Add a custom browser profile or NativeMessagingHosts directory. */
+export const browserAddCustomBrowser = (
+  path: string,
+  label?: string,
+  family: BrowserFamily = 'chromium'
+): Promise<BrowserStatus> =>
+  call('browser_add_custom_browser', {
+    path,
+    label: label?.trim() ? label.trim() : null,
+    family
+  })
+
+/** Remove a configured custom browser path and unregister Rowel's manifests there. */
+export const browserRemoveCustomBrowser = (path: string): Promise<BrowserStatus> =>
+  call('browser_remove_custom_browser', { path })
+
+/** Open the OS folder picker to choose a custom browser directory. */
+export const browserPickCustomBrowserFolder = (): Promise<string | null> =>
+  call('browser_pick_custom_browser_folder')
 
 /** Turn agents on or off. Off ends every grant that is up. */
 export const browserSetAgentsEnabled = (enabled: boolean): Promise<BrowserStatus> =>

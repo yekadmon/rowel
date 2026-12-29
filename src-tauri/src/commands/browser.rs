@@ -6,12 +6,15 @@
 use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 use zeroize::Zeroizing;
 
 use crate::agents::{self, GrantRow, RuleRow};
 use crate::browser::{self, manifest, Client, GrantAnswer, Pairing, StepUp};
 use crate::error::{Error, Result};
-use crate::settings::{self, AgentsSettings, BrowserSettings, MAX_STANDING_DAYS};
+use crate::settings::{
+    self, AgentsSettings, BrowserFamily, BrowserSettings, CustomBrowserSetting, MAX_STANDING_DAYS,
+};
 use crate::state::AppState;
 use crate::{biometrics, storage};
 
@@ -27,6 +30,7 @@ pub struct BrowserStatus {
     pub agents: AgentsSettings,
     pub ssh_agent: SshAgentStatus,
     pub browsers: Vec<manifest::Status>,
+    pub custom_browsers: Vec<manifest::CustomStatus>,
     pub clients: Vec<Client>,
 }
 
@@ -42,6 +46,7 @@ pub struct SshAgentStatus {
 fn status(app: &AppHandle) -> Result<BrowserStatus> {
     let root = storage::root_dir(app)?;
     let host = settings::current(app).browser;
+    let custom = host.custom_manifests();
     Ok(BrowserStatus {
         enabled: host.enabled,
         keepassxc_compat: host.keepassxc_compat,
@@ -51,6 +56,7 @@ fn status(app: &AppHandle) -> Result<BrowserStatus> {
             socket: rowel_broker::socket::ssh_agent_path(&root),
         },
         browsers: manifest::status(&root, host.keepassxc_compat),
+        custom_browsers: manifest::custom_status(&custom, host.keepassxc_compat),
         clients: browser::clients(app),
     })
 }
@@ -85,6 +91,94 @@ pub fn browser_set_enabled(enabled: bool, app: AppHandle) -> Result<BrowserStatu
 pub fn browser_set_keepassxc_compat(enabled: bool, app: AppHandle) -> Result<BrowserStatus> {
     save(&app, |host| host.keepassxc_compat = enabled)?;
     status(&app)
+}
+
+/// Add a custom browser profile or `NativeMessagingHosts` directory.
+/// Normalizes `~/` and trailing slashes, deduplicates by resolved hosts
+/// directory and browser family, persists the list, and registers manifests
+/// immediately when autofill is enabled.
+#[tauri::command]
+pub fn browser_add_custom_browser(
+    path: String,
+    label: Option<String>,
+    family: Option<BrowserFamily>,
+    app: AppHandle,
+) -> Result<BrowserStatus> {
+    let family = family.unwrap_or_default();
+    let home = dirs::home_dir();
+    let normalized =
+        manifest::normalize_custom_path(&path, home.as_deref()).map_err(Error::Other)?;
+    if normalized.exists() && !normalized.is_dir() {
+        return Err(Error::Other(
+            "That path points to a file, not a folder.".into(),
+        ));
+    }
+    let manifest_family: manifest::Family = family.into();
+    let target_hosts = manifest::resolve_hosts_dir(&normalized, manifest_family);
+    let stored_path = normalized.to_string_lossy().into_owned();
+    let label = label.unwrap_or_default().trim().to_string();
+
+    let current = settings::current(&app).browser;
+    let duplicate = current.custom_browsers.iter().any(|existing| {
+        let existing_family: manifest::Family = existing.family.into();
+        if existing_family != manifest_family {
+            return false;
+        }
+        manifest::normalize_custom_path(&existing.path, home.as_deref())
+            .map(|p| manifest::resolve_hosts_dir(&p, existing_family) == target_hosts)
+            .unwrap_or(existing.path == stored_path)
+    });
+    if duplicate {
+        return Err(Error::Other("This browser path is already added.".into()));
+    }
+
+    save(&app, |host| {
+        host.custom_browsers.push(CustomBrowserSetting {
+            path: stored_path,
+            label,
+            family,
+        });
+    })?;
+    status(&app)
+}
+
+/// Remove a custom browser path and take back any manifests Rowel wrote there.
+/// Another host's manifests are left untouched.
+#[tauri::command]
+pub fn browser_remove_custom_browser(path: String, app: AppHandle) -> Result<BrowserStatus> {
+    let mut removed: Vec<manifest::CustomBrowser> = Vec::new();
+    save(&app, |host| {
+        let mut kept = Vec::with_capacity(host.custom_browsers.len());
+        for entry in host.custom_browsers.drain(..) {
+            if entry.path == path {
+                removed.push((&entry).into());
+            } else {
+                kept.push(entry);
+            }
+        }
+        host.custom_browsers = kept;
+    })?;
+    // If browser integration is currently off, `reconcile` skips manifest
+    // updates; still clean up any stale Rowel manifests at the removed path.
+    browser::unregister_custom(&removed);
+    status(&app)
+}
+
+/// Open the native folder picker for selecting a custom browser profile or
+/// `NativeMessagingHosts` folder. Returns `None` if dismissed.
+#[tauri::command]
+pub async fn browser_pick_custom_browser_folder(app: AppHandle) -> Result<Option<String>> {
+    blocking(move || {
+        let dialog = app.dialog().file();
+        let Some(chosen) = dialog.blocking_pick_folder() else {
+            return Ok(None);
+        };
+        let folder = chosen
+            .into_path()
+            .map_err(|_| Error::Unsupported("the picked folder has no local path".into()))?;
+        Ok(Some(folder.to_string_lossy().into_owned()))
+    })
+    .await
 }
 
 /// Let agents and the CLI connect, and allow grant-backed browser fills

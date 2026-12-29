@@ -441,3 +441,286 @@ fn the_brokers_manifest_is_for_the_rowel_extension_and_tells_itself_from_the_app
     assert!(manifest::remove_in(&places, Some(launcher), &[&SERVE]).is_empty());
     assert!(places.read(&ROWEL, "chrome").is_some());
 }
+
+#[test]
+fn custom_path_normalization_expands_home_and_rejects_relative_paths() {
+    let home = Path::new("/home/egor");
+    assert_eq!(
+        manifest::normalize_custom_path("  ~/.local/share/ardia-uspro/Chromium/  ", Some(home))
+            .unwrap(),
+        Path::new("/home/egor/.local/share/ardia-uspro/Chromium")
+    );
+    assert_eq!(
+        manifest::normalize_custom_path("~", Some(home)).unwrap(),
+        Path::new("/home/egor")
+    );
+    assert_eq!(
+        manifest::normalize_custom_path("/home/egor/.config/google-chrome-main/./", Some(home))
+            .unwrap(),
+        Path::new("/home/egor/.config/google-chrome-main")
+    );
+    assert!(manifest::normalize_custom_path("   ", Some(home)).is_err());
+    assert!(manifest::normalize_custom_path("relative/path", Some(home)).is_err());
+    assert!(manifest::normalize_custom_path("~/profile", None).is_err());
+}
+
+#[test]
+fn custom_hosts_dir_handles_profile_and_direct_hosts_paths() {
+    assert_eq!(
+        manifest::resolve_hosts_dir_for(
+            false,
+            Path::new("/home/egor/.local/share/ardia-uspro/Chromium"),
+            Family::Chromium
+        ),
+        Path::new("/home/egor/.local/share/ardia-uspro/Chromium/NativeMessagingHosts")
+    );
+    assert_eq!(
+        manifest::resolve_hosts_dir_for(
+            false,
+            Path::new("/home/egor/.local/share/ardia-uspro/Chromium/NativeMessagingHosts"),
+            Family::Chromium
+        ),
+        Path::new("/home/egor/.local/share/ardia-uspro/Chromium/NativeMessagingHosts")
+    );
+    assert_eq!(
+        manifest::resolve_hosts_dir_for(false, Path::new("/home/egor/.librewolf"), Family::Firefox),
+        Path::new("/home/egor/.librewolf/native-messaging-hosts")
+    );
+    assert_eq!(
+        manifest::resolve_hosts_dir_for(
+            false,
+            Path::new("/home/egor/.librewolf/native-messaging-hosts"),
+            Family::Firefox
+        ),
+        Path::new("/home/egor/.librewolf/native-messaging-hosts")
+    );
+    assert_eq!(
+        manifest::resolve_hosts_dir_for(
+            true,
+            Path::new("/Users/me/Library/Application Support/Waterfox"),
+            Family::Firefox
+        ),
+        Path::new("/Users/me/Library/Application Support/Waterfox/NativeMessagingHosts")
+    );
+}
+
+#[test]
+fn default_custom_labels_distinguish_sibling_chromium_profiles() {
+    assert_eq!(
+        manifest::default_custom_label(Path::new("/home/egor/.local/share/ardia-uspro/Chromium")),
+        "ardia-uspro · Chromium"
+    );
+    assert_eq!(
+        manifest::default_custom_label(Path::new(
+            "/home/egor/.local/share/ardia-ca2/Chromium/NativeMessagingHosts"
+        )),
+        "ardia-ca2 · Chromium"
+    );
+    assert_eq!(
+        manifest::default_custom_label(Path::new("/home/egor/.config/google-chrome-main")),
+        "google-chrome-main"
+    );
+    let custom = manifest::CustomBrowser {
+        path: "/home/egor/.local/share/ardia-uspro/Chromium".into(),
+        label: "Ardia US Pro".into(),
+        family: Family::Chromium,
+    };
+    assert_eq!(manifest::display_label(&custom), "Ardia US Pro");
+}
+
+#[test]
+fn custom_browsers_install_report_status_detect_conflicts_and_remove_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    let exe = Path::new(EXE);
+
+    let chromium_profile = dir.path().join("ardia-uspro").join("Chromium");
+    let direct_hosts = dir
+        .path()
+        .join("google-chrome-main")
+        .join("NativeMessagingHosts");
+    let firefox_profile = dir.path().join("librewolf");
+    let missing_profile = dir.path().join("not-installed-yet");
+
+    std::fs::create_dir_all(&chromium_profile).unwrap();
+    // For direct hosts path, only parent exists initially; install creates NativeMessagingHosts.
+    std::fs::create_dir_all(direct_hosts.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(&firefox_profile).unwrap();
+
+    // Seed a foreign KeePassXC manifest in google-chrome-main and a foreign
+    // Rowel (`SERVE`) manifest in librewolf.
+    std::fs::create_dir_all(&direct_hosts).unwrap();
+    std::fs::write(
+        direct_hosts.join(format!("{}.json", KEEPASSXC.name)),
+        keepassxcs_own(),
+    )
+    .unwrap();
+
+    let firefox_hosts = manifest::resolve_hosts_dir(&firefox_profile, Family::Firefox);
+    std::fs::create_dir_all(&firefox_hosts).unwrap();
+    let serve_manifest = manifest::manifest(&SERVE, Family::Firefox, Path::new("/srv/native-host"));
+    std::fs::write(
+        firefox_hosts.join(format!("{}.json", ROWEL.name)),
+        &serve_manifest,
+    )
+    .unwrap();
+
+    let customs = vec![
+        manifest::CustomBrowser {
+            path: chromium_profile.to_string_lossy().into_owned(),
+            label: String::new(),
+            family: Family::Chromium,
+        },
+        manifest::CustomBrowser {
+            path: direct_hosts.to_string_lossy().into_owned(),
+            label: "Chrome Main".into(),
+            family: Family::Chromium,
+        },
+        manifest::CustomBrowser {
+            path: firefox_profile.to_string_lossy().into_owned(),
+            label: "LibreWolf".into(),
+            family: Family::Firefox,
+        },
+        manifest::CustomBrowser {
+            path: missing_profile.to_string_lossy().into_owned(),
+            label: "Missing".into(),
+            family: Family::Chromium,
+        },
+    ];
+
+    manifest::install_custom_in(
+        &customs,
+        None,
+        Some(exe),
+        &[(&ROWEL, true), (&KEEPASSXC, true)],
+    );
+
+    // Chromium profile got both manifests.
+    let chromium_hosts = chromium_profile.join("NativeMessagingHosts");
+    assert_eq!(
+        std::fs::read_to_string(chromium_hosts.join("app.rowel.browser.json")).unwrap(),
+        manifest::manifest(&ROWEL, Family::Chromium, exe)
+    );
+    assert_eq!(
+        std::fs::read_to_string(chromium_hosts.join("org.keepassxc.keepassxc_browser.json"))
+            .unwrap(),
+        manifest::manifest(&KEEPASSXC, Family::Chromium, exe)
+    );
+
+    // Direct hosts path got Rowel's manifest and left KeePassXC's own alone.
+    assert_eq!(
+        std::fs::read_to_string(direct_hosts.join("app.rowel.browser.json")).unwrap(),
+        manifest::manifest(&ROWEL, Family::Chromium, exe)
+    );
+    assert_eq!(
+        std::fs::read_to_string(direct_hosts.join("org.keepassxc.keepassxc_browser.json")).unwrap(),
+        keepassxcs_own()
+    );
+
+    // Firefox profile left `SERVE`'s Rowel manifest alone, and wrote Firefox-format KeePassXC manifest.
+    assert_eq!(
+        std::fs::read_to_string(firefox_hosts.join("app.rowel.browser.json")).unwrap(),
+        serve_manifest
+    );
+    let ff_kp: Value = serde_json::from_str(
+        &std::fs::read_to_string(firefox_hosts.join("org.keepassxc.keepassxc_browser.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        ff_kp["allowed_extensions"],
+        json!(["keepassxc-browser@keepassxc.org"])
+    );
+    assert!(ff_kp.get("allowed_origins").is_none());
+
+    // Missing profile was not created.
+    assert!(!missing_profile.exists());
+
+    // Status reporting matches every state accurately.
+    let statuses = manifest::custom_status_in(&customs, None, Some(exe), true);
+    assert_eq!(statuses.len(), 4);
+    assert_eq!(statuses[0].label, "ardia-uspro · Chromium");
+    assert!(
+        statuses[0].detected
+            && statuses[0].installed
+            && !statuses[0].conflict
+            && !statuses[0].host_conflict
+    );
+    assert_eq!(statuses[1].label, "Chrome Main");
+    assert!(
+        statuses[1].detected
+            && statuses[1].installed
+            && statuses[1].conflict
+            && !statuses[1].host_conflict
+    );
+    assert_eq!(statuses[2].label, "LibreWolf");
+    assert!(
+        statuses[2].detected
+            && !statuses[2].installed
+            && !statuses[2].conflict
+            && statuses[2].host_conflict
+    );
+    assert!(!statuses[3].detected && !statuses[3].installed);
+
+    // Turning compat off removes only our KeePassXC manifests and clears KeePassXC conflict.
+    manifest::install_custom_in(
+        &customs,
+        None,
+        Some(exe),
+        &[(&ROWEL, true), (&KEEPASSXC, false)],
+    );
+    assert!(!chromium_hosts
+        .join("org.keepassxc.keepassxc_browser.json")
+        .exists());
+    assert!(chromium_hosts.join("app.rowel.browser.json").exists());
+    assert_eq!(
+        std::fs::read_to_string(direct_hosts.join("org.keepassxc.keepassxc_browser.json")).unwrap(),
+        keepassxcs_own()
+    );
+    let statuses_no_compat = manifest::custom_status_in(&customs, None, Some(exe), false);
+    assert!(!statuses_no_compat[1].conflict);
+
+    // Removing custom browsers takes back only Rowel's manifests and preserves foreign ones.
+    manifest::remove_custom_in(&customs, None, Some(exe), &[&ROWEL, &KEEPASSXC]);
+    assert!(!chromium_hosts.join("app.rowel.browser.json").exists());
+    assert!(!direct_hosts.join("app.rowel.browser.json").exists());
+    assert_eq!(
+        std::fs::read_to_string(direct_hosts.join("org.keepassxc.keepassxc_browser.json")).unwrap(),
+        keepassxcs_own()
+    );
+    assert_eq!(
+        std::fs::read_to_string(firefox_hosts.join("app.rowel.browser.json")).unwrap(),
+        serve_manifest
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn custom_install_replaces_rowel_symlink_with_managed_regular_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let exe = Path::new(EXE);
+    let shared_target = dir.path().join("shared.json");
+    let stale_exe = Path::new("/opt/old-rowel/rowel");
+    let stale_text = manifest::manifest(&ROWEL, Family::Chromium, stale_exe);
+    std::fs::write(&shared_target, &stale_text).unwrap();
+
+    let profile = dir.path().join("ardia-free").join("Chromium");
+    let hosts_dir = profile.join("NativeMessagingHosts");
+    std::fs::create_dir_all(&hosts_dir).unwrap();
+    let link = hosts_dir.join("app.rowel.browser.json");
+    std::os::unix::fs::symlink(&shared_target, &link).unwrap();
+
+    let customs = vec![manifest::CustomBrowser {
+        path: profile.to_string_lossy().into_owned(),
+        label: String::new(),
+        family: Family::Chromium,
+    }];
+    manifest::install_custom_in(&customs, None, Some(exe), &[(&ROWEL, true)]);
+
+    assert!(!link.symlink_metadata().unwrap().file_type().is_symlink());
+    assert_eq!(
+        std::fs::read_to_string(&link).unwrap(),
+        manifest::manifest(&ROWEL, Family::Chromium, exe)
+    );
+    // The original symlink target was untouched.
+    assert_eq!(std::fs::read_to_string(&shared_target).unwrap(), stale_text);
+}

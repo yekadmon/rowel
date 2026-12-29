@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  browserAddCustomBrowser,
   browserForgetClient,
+  browserRemoveCustomBrowser,
   browserSetDrivenByAgent,
   browserSetAgentsEnabled,
   browserSetAgentsStandingDays,
@@ -9,6 +11,7 @@ import {
   browserSetKeepassxcCompat,
   browserSetSshAgentEnabled,
   browserStatus,
+  type BrowserFamily,
   type BrowserStatus
 } from '@/api/browser'
 import { describeError } from '@/api/errors'
@@ -20,6 +23,7 @@ import SettingsRow from '@/components/elements/SettingsRow'
 import Toggle from '@/components/elements/Toggle'
 import { ExtensionGlyph, LinkGlyph } from '@/components/Main/icons'
 import Browsers from './Browsers'
+import CustomBrowsers from './CustomBrowsers'
 import Clients from './Clients'
 import Agents from './Agents'
 import Rules from './Agents/Rules'
@@ -82,11 +86,37 @@ export default function Browser() {
       }
     })
   }
+
+  // Same serialization as `change`, but propagates errors to the caller (for
+  // inline form feedback on custom browser add/remove).
+  const changeOrThrow = async (request: () => Promise<BrowserStatus>) => {
+    inFlight.current = true
+    setBusy(true)
+    const current = begin()
+    try {
+      const next = await request()
+      if (current()) {
+        setStatus(next)
+        setError(null)
+      }
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+      if (refreshAfter.current) {
+        refreshAfter.current = false
+        void load(browserStatus)
+      }
+    }
+  }
   const toggle = (enabled: boolean) => change(() => browserSetEnabled(enabled))
   const toggleCompat = (enabled: boolean) => change(() => browserSetKeepassxcCompat(enabled))
   const toggleAgents = (enabled: boolean) => change(() => browserSetAgentsEnabled(enabled))
   const setDays = (days: number) => change(() => browserSetAgentsStandingDays(days))
   const toggleSshAgent = (enabled: boolean) => change(() => browserSetSshAgentEnabled(enabled))
+  const addCustomBrowser = (path: string, label: string, family: BrowserFamily) =>
+    changeOrThrow(() => browserAddCustomBrowser(path, label, family))
+  const removeCustomBrowser = (path: string) =>
+    changeOrThrow(() => browserRemoveCustomBrowser(path))
   const forget = (key: string) => change(() => browserForgetClient(key))
   const markDriven = (key: string, driven: boolean) =>
     change(() => browserSetDrivenByAgent(key, driven))
@@ -155,6 +185,13 @@ export default function Browser() {
             </>
           )}
           <Browsers browsers={status.browsers} enabled={enabled} />
+          <CustomBrowsers
+            customBrowsers={status.customBrowsers ?? []}
+            enabled={enabled}
+            busy={busy}
+            onAdd={addCustomBrowser}
+            onRemove={removeCustomBrowser}
+          />
           <Clients
             clients={status.clients}
             busy={busy}
